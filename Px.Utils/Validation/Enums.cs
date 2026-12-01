@@ -163,5 +163,6 @@ namespace Px.Utils.Validation
         MissingStubDimensions = 64,
         /// <summary>HEADING dimension definitions are missing.</summary>
         MissingHeadingDimensions = 65,
+        UnexpectedTimeValueCodeFormat = 66,
     }
 }

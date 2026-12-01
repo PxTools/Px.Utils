@@ -66,5 +66,19 @@ namespace Px.Utils.UnitTests.ModelBuilderTests.ValueParserUtilitiesTests
 
             Assert.AreEqual(expected, actual);
         }
+
+        [TestMethod]
+        public void GetTimeValueStringSeparatelyQuotedEndpointsReturnsNormalizedRange()
+        {
+            string input = "TLIST(M1, \"200901\" - \"202610\")";
+            Assert.AreEqual("200901-202610", ValueParserUtilities.GetTimeValValueRangeString(input));
+        }
+
+        [TestMethod]
+        public void GetTimeValueStringMalformedEndpointQuotesThrowsException()
+        {
+            string input = "TLIST(M1,\"20\"0901-\"202610\")";
+            Assert.ThrowsExactly<ArgumentException>(() => ValueParserUtilities.GetTimeValValueRangeString(input));
+        }
     }
 }

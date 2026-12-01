@@ -32,6 +32,7 @@ namespace Px.Utils.Validation.ContentValidation
             ValidateFindStubAndHeading,
             ValidateFindRecommendedKeys,
             ValidateFindDimensionValues,
+            ValidateTimeRanges,
             ValidateFindContentDimensionKeys,
             ValidateFindDimensionRecommendedKeys
         ];

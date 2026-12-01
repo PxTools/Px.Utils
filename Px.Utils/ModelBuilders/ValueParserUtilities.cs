@@ -1,6 +1,7 @@
 using Px.Utils.Models.Metadata.Enums;
 using Px.Utils.Models.Metadata.ExtensionMethods;
 using Px.Utils.PxFile;
+using Px.Utils.Validation;
 using System.Globalization;
 
 namespace Px.Utils.ModelBuilders
@@ -24,9 +25,9 @@ namespace Px.Utils.ModelBuilders
             int tlistTokenEndIndex = input.IndexOf(conf.Symbols.Value.TimeSeriesIntervalEnd, StringComparison.InvariantCulture); 
             if(tlistTokenEndIndex < 0) throw new ArgumentException($"Invalid time value string {input}");
             string timevalString = input[..(tlistTokenEndIndex + 1)];
-            string inputStart = conf.Tokens.Time.TimeIntervalIndicator + conf.Symbols.Value.TimeSeriesIntervalStart;
+            int intervalStart = timevalString.IndexOf(conf.Symbols.Value.TimeSeriesIntervalStart);
             char inputEnd = conf.Symbols.Value.TimeSeriesIntervalEnd;
-            if(!string.IsNullOrEmpty(timevalString) && timevalString.StartsWith(inputStart, StringComparison.InvariantCulture) && timevalString.EndsWith(inputEnd))
+            if(intervalStart >= 0 && timevalString[..intervalStart].Trim() == conf.Tokens.Time.TimeIntervalIndicator && timevalString.EndsWith(inputEnd))
             {
                 int endIndex = timevalString.IndexOfAny([conf.Symbols.Value.TimeSeriesIntervalEnd, conf.Symbols.Value.ListSeparator]);
                 Dictionary<string, TimeDimensionInterval> map = new()
@@ -38,7 +39,7 @@ namespace Px.Utils.ModelBuilders
                     {conf.Tokens.Time.WeekInterval, TimeDimensionInterval.Week}
                 };
 
-                if(map.TryGetValue(timevalString[inputStart.Length..endIndex], out TimeDimensionInterval interval)) return interval;
+                if(map.TryGetValue(timevalString[(intervalStart + 1)..endIndex].Trim(), out TimeDimensionInterval interval)) return interval;
                 else return TimeDimensionInterval.Other;
             }
             else
@@ -81,23 +82,11 @@ namespace Px.Utils.ModelBuilders
         public static string GetTimeValValueRangeString(string input, PxFileConfiguration? conf = null)
         {
             conf ??= PxFileConfiguration.Default;
-            int startOfRange = input.IndexOf(conf.Symbols.Value.ListSeparator);
-            int endOfToken = input.IndexOf(conf.Symbols.Value.TimeSeriesIntervalEnd);
-            if (startOfRange == -1 || endOfToken < startOfRange)
-            {
-                throw new ArgumentException($"Invalid time value range string. {input} range is not defined inside the time interval token");
-            }
-            string range = input[(startOfRange + 1)..endOfToken].Trim();
-            if (range.Count(c => c == conf.Symbols.Value.StringDelimeter) != 2 ||
-                (range[0] != conf.Symbols.Value.StringDelimeter || range[^1] != conf.Symbols.Value.StringDelimeter) ||
-                range.Count(c => c == conf.Symbols.Value.TimeSeriesLimitsSeparator) != 1)
+            if (!TimeRange.TryParse(input, conf, out TimeRange range))
             {
                 throw new ArgumentException($"Invalid time value range string. {input} is not in valid range format.");
             }
-            else
-            {
-                return range[1..^1];
-            }
+            return $"{range.Start}{conf.Symbols.Value.TimeSeriesLimitsSeparator}{range.End}";
         }
 
         /// <summary>
