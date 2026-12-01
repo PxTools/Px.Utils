@@ -129,16 +129,14 @@ Some keywords have special value types. These are described in the following sec
 
 ##### TIMEVAL
 - Timeval has two value types unique to the entry:
-	- **Interval specifier** is one of the following: ```A1```, ```H1```, ```T1```, ```Q1```, ```M1``` , ```W1```, ```D1```.
+	- **Interval specifier** is one of the following: ```A1```, ```H1```, ```Q1```, ```M1```, ```W1```.
 	- The interval specifiers are not strings, so they are not marked by ```"``` characters.
 	- **timestamp** depends on the interval specifier:
 		- A1 -> ```YYYY``` where ```Y``` is ```0-9```.
 		- H1 -> ```YYYYH```, where ```Y``` is ```0-9``` and ```H``` is ```1``` or ```2```.
-		- T1 -> ```YYYYT```, where ```Y``` is ```0-9``` and ```T``` is ```1-3```.
 		- Q1 -> ```YYYYQ```, where ```Y``` is ```0-9``` and ```Q``` is ```1-4```.
 		- M1 -> ```YYYYMM```, where ```Y``` is ```0-9``` and ```MM``` is ```01-12``` (note the leading zero).
 		- W1 -> ```YYYYWW```, where ```Y``` is ```0-9``` and ```WW``` is ```01-52``` (note the leading zero).
-		- D1 -> ```YYYYMMDD```, where ```Y``` is ```0-9```, ```MM``` is ```01-12``` and ```DD``` is ```01-31``` (note the leading zeros).
 		- The timestamps are always considered to be strings and must be marked by ```"``` characters.
 - TIMEVAL value van be in one of two formats:
 	1. a token ```TLIST(XX)``` followed by a list of timestamps, where ```XX``` is **the interval specifier**.
@@ -147,9 +145,9 @@ Some keywords have special value types. These are described in the following sec
 		- The TLIST(XX) token and the list of string are separated by a comma ```,``` (the token can be viewed as the fist item on the list).
 		- Example TIMEVAL value in this format: ```TLIST(A1),"2000","2001","2002"```
 	2. The range format:
-		- In the range format the token is in the following form: ```TLIST(XX, AAAA-ZZZZ)``` where ```XX``` is the interval specifier and ```AAAA``` and ```ZZZZ``` are timestamps.
-		- In this format no other items are allowed after the token.
-		- Example TIMEVAL value in this format: ```TLIST(A1, "2000-2002")```
+		- The range token is either ```TLIST(XX, "AAAA-ZZZZ")``` or ```TLIST(XX, "AAAA"-"ZZZZ")```, where ```XX``` is an interval specifier and ```AAAA``` and ```ZZZZ``` are timestamps. No other quote arrangement or items after the token are allowed.
+		- All time dimension values between the start and end, inclusive, are expected.
+		- Examples: ```TLIST(A1, "2000-2002")``` and ```TLIST(A1, "2000"-"2002")```.
 
 ## Content requirements
 

@@ -42,6 +42,14 @@ Both `STUB` and `HEADING` entries are required for every language. A missing dim
 
 Dimension type validation uses `PxFileConfiguration.TokenDefinitions.VariableTypeTokens`. The first configured token for each dimension type is treated as the recommended primary value, while additional configured tokens are accepted as aliases and reported as warnings.
 
+Short-form `TIMEVAL` ranges must match all consecutive time-dimension codes
+within their inclusive endpoints, with no codes outside the range. When codes
+are absent, default-language values are checked. If a checked value has an
+unexpected timestamp format, a warning is reported and continuity cannot be
+checked for that range. Supported TIMEVAL syntax
+is documented in [the PX specification](PXFILE_SPECIFICATION.md#timeval);
+full timestamp lists are not subject to the range completeness check.
+
 ### DataValidator
 
 Validates data section (row counts, row lengths, value types, separators).  

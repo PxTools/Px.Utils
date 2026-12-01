@@ -416,6 +416,12 @@ namespace Px.Utils.Validation.SyntaxValidation
       
         private static bool GetTimeValueFormat(string input, out ValueType? valueFormat, PxFileConfiguration conf)
         {
+            if (TimeRange.TryParse(input, conf, out _))
+            {
+                valueFormat = ValueType.TimeValRange;
+                return true;
+            }
+
             string timeIntervalIndicator = conf.Tokens.Time.TimeIntervalIndicator;
 
             // Value has to start with the time interval indicator (TLIST by default)
@@ -446,7 +452,7 @@ namespace Px.Utils.Validation.SyntaxValidation
                 return false;
             }
             string remainder = intervalSection.Remainder.Remove(0, timeIntervalIndicator.Length);
-            valueFormat = timeRange is not null ? GetTimeValueRangeFormat(timeRange, intervalToken, conf) : GetTimeValueSeriesFormat(remainder, intervalToken, conf);
+            valueFormat = timeRange is not null ? null : GetTimeValueSeriesFormat(remainder, intervalToken, conf);
             return valueFormat is not null;
         }
 
@@ -519,37 +525,11 @@ namespace Px.Utils.Validation.SyntaxValidation
             {
                 string interval when interval == conf.Tokens.Time.YearInterval => @"^\d{4}$",
                 string interval when interval == conf.Tokens.Time.HalfYearInterval => @"^\d{4}[1-4]$",
-                string interval when interval == conf.Tokens.Time.TrimesterInterval => @"^\d{4}[1-4]$",
                 string interval when interval == conf.Tokens.Time.QuarterYearInterval => @"^\d{4}[1-4]$",
                 string interval when interval == conf.Tokens.Time.MonthInterval => @"^\d{4}(0[1-9]|1[0-2])$",
                 string interval when interval == conf.Tokens.Time.WeekInterval => @"^\d{4}(0[1-9]|[1-4][0-9]|5[0-2])$",
-                string interval when interval == conf.Tokens.Time.DayInterval => @"^\d{4}(0[1-9]|1[0-2])(0[1-9]|[1-2][0-9]|3[0-1])$",
                 _ => throw new ArgumentException("Invalid time interval", timeInterval)
             };
-        }
-
-        private static ValueType? GetTimeValueRangeFormat(string input, string timeInterval, PxFileConfiguration conf)
-        {
-            input = input.TrimStart();
-            // Time range is split in to start and end by the time series limits separator
-            string[] timeValRange = input.Split(conf.Symbols.Value.TimeSeriesLimitsSeparator);
-            if (
-                timeValRange.Length != 2 ||
-                !input.StartsWith(conf.Symbols.Key.StringDelimeter) || 
-                !input.EndsWith(conf.Symbols.Key.StringDelimeter))
-            {
-                return null;
-            }
-            // Time range parts should be valid timestamps
-            if (IsValidTimestampFormat(CleanString(timeValRange[0], conf), timeInterval, conf) &&
-                IsValidTimestampFormat(CleanString(timeValRange[1], conf), timeInterval, conf))
-            {
-                return ValueType.TimeValRange;
-            }
-            else
-            {
-                return null;
-            }
         }
 
         private static void HandleStringDelimiter(
