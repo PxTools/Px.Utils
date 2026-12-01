@@ -37,11 +37,11 @@ Describe tests from committed code, never infer pass/fail results. Use only huma
 
 Produce three distinct outputs:
 
-- **Title:** a short summary of the changes made.
+- **Title:** a short summary of the changes made, beginning with one tag used by the commit workflow. For example: `[Feature]`, `[Bugfix]`, `[Maintenance]`, or `[Documentation]`.
 - **Description:** the most important information, using the applicable risk template below. Keep it at or below 4,000 characters total, including Markdown formatting; prioritize essential purpose, changes, risk/review guidance, and test coverage.
 - **Comment (optional):** include only additional relevant information that does not fit in the title or description; omit it when there is nothing applicable.
 
-Return the values separately and label them `Title`, `Description`, and `Comment` (omit the Comment field when unused). Do not duplicate information across them. Keep ref/staleness warnings and working-tree exclusions in a separate note outside these three values.
+Return the values separately and label them `Title`, `Description`, and `Comment` (omit the Comment field when unused). Put the Markdown description body in a fenced code block labeled `md` so it can be copied directly into GitHub; keep the `Description` label outside the code block. Keep the title and optional comment outside that block. Do not duplicate information across the values. Keep ref/staleness warnings and working-tree exclusions in a separate note outside these three values.
 
 Do not put SHAs, commit subjects/history, branch/base/merge-base details, or index/worktree status in the description. Include limitations that materially affect understanding or review. Replace every placeholder; ask the human if needed.
 
