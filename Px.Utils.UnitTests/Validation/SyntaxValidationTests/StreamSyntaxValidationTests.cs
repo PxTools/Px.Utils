@@ -527,18 +527,24 @@ namespace Px.Utils.UnitTests.SyntaxValidationTests
         [DataRow("TLIST(A1),\"2000\",\"2001\",\"2003\"", Utils.Validation.ValueType.TimeValSeries)]
         [DataRow("TLIST(A1),\"2000\"", Utils.Validation.ValueType.TimeValSeries)] // Only one value - not a list
         [DataRow("TLIST(H1),\"20001\", \"20002\", \"20011\", \"20012\"", Utils.Validation.ValueType.TimeValSeries)] // Has spaces between values
-        [DataRow("TLIST(T1),\"20001\",\"20002\",\"20003\"", Utils.Validation.ValueType.TimeValSeries)]
         [DataRow("TLIST(Q1),\"20001\",\"20002\",\"20003\",\"20004\"", Utils.Validation.ValueType.TimeValSeries)]
         [DataRow("TLIST(M1),\"200001\",\"200002\",\n\"200003\"", Utils.Validation.ValueType.TimeValSeries)] // Has newline between values
         [DataRow("TLIST(W1),\"200050\",\"200051\",\"200052\"", Utils.Validation.ValueType.TimeValSeries)]
-        [DataRow("TLIST(D1),\"20001010\",\"20001011\",\"20001012\"", Utils.Validation.ValueType.TimeValSeries)]
         [DataRow("TLIST(A1, \"2000-2003\")", Utils.Validation.ValueType.TimeValRange)]
         [DataRow("TLIST(H1, \"20001-20012\")", Utils.Validation.ValueType.TimeValRange)]
-        [DataRow("TLIST(T1, \"20001-20003\")", Utils.Validation.ValueType.TimeValRange)]
         [DataRow("TLIST(Q1, \"20001-20004\")", Utils.Validation.ValueType.TimeValRange)]
         [DataRow("TLIST(M1, \"200001-200003\")", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST(M1,\"200901\"-\"202610\")", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST ( M1 , \"200901\" - \"202610\" )", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST(W1,\"202053-202101\")", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST(W1,\"202153-202201\")", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST(A1,\"0000-0001\")", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST(M1,\"200913-202610\")", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST(M1,\"200900-202610\")", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST(W1,\"202154-202201\")", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST(W1,\"202100-202201\")", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST(H1,\"20203-20211\")", Utils.Validation.ValueType.TimeValRange)]
         [DataRow("TLIST(W1, \"200050-200052\")", Utils.Validation.ValueType.TimeValRange)]
-        [DataRow("TLIST(D1, \"20001010-20001012\")", Utils.Validation.ValueType.TimeValRange)]
         public void CorrectlyDefinedRangeAndSeriesTimeValuesReturnCorrectValueType(string timeval, Utils.Validation.ValueType type)
         {
             // Arrange
@@ -555,12 +561,67 @@ namespace Px.Utils.UnitTests.SyntaxValidationTests
         }
 
         [TestMethod]
+        public void TimeRangeWithConfiguredSymbolsValidatesAndBuilds()
+        {
+            PxFileConfiguration conf = PxFileConfiguration.Default;
+            conf.Symbols.Value.TimeSeriesIntervalStart = '[';
+            conf.Symbols.Value.TimeSeriesIntervalEnd = ']';
+            conf.Symbols.Value.TimeSeriesLimitsSeparator = '~';
+            conf.Symbols.Value.StringDelimeter = '\'';
+            string input = "TLIST[M1,'200901'~'200902']";
+            Utils.Validation.ValueType? type = getValueTypeFromStringMethod?.Invoke(null, [input, conf]) as Utils.Validation.ValueType?;
+            Assert.AreEqual(Utils.Validation.ValueType.TimeValRange, type);
+            Assert.AreEqual("200901~200902", Px.Utils.ModelBuilders.ValueParserUtilities.GetTimeValValueRangeString(input, conf));
+        }
+
+        [TestMethod]
+        [DataRow("T1", "20001", "20002", true)]
+        [DataRow("D1", "200001", "200002", false)]
+        public void ConfiguredIntervalTokensValidateSeriesAndRanges(string interval, string start, string end, bool halfYear)
+        {
+            PxFileConfiguration conf = PxFileConfiguration.Default;
+            if (halfYear)
+            {
+                conf.Tokens.Time.HalfYearInterval = interval;
+            }
+            else
+            {
+                conf.Tokens.Time.MonthInterval = interval;
+            }
+            conf.Tokens.Time.TimeIntervalTokens[0] = interval;
+            string series = $"TLIST({interval}),\"{start}\",\"{end}\"";
+            string range = $"TLIST({interval},\"{start}-{end}\")";
+
+            Utils.Validation.ValueType? seriesType = getValueTypeFromStringMethod?.Invoke(null, [series, conf]) as Utils.Validation.ValueType?;
+            Utils.Validation.ValueType? rangeType = getValueTypeFromStringMethod?.Invoke(null, [range, conf]) as Utils.Validation.ValueType?;
+            Assert.AreEqual(Utils.Validation.ValueType.TimeValSeries, seriesType);
+            Assert.AreEqual(Utils.Validation.ValueType.TimeValRange, rangeType);
+        }
+
+        [TestMethod]
+        public void TimeRangeWithIntervalRemovedFromTokenListIsRejected()
+        {
+            PxFileConfiguration conf = PxFileConfiguration.Default;
+            conf.Tokens.Time.TimeIntervalTokens[0] = "A2";
+            string input = "TLIST(A1,\"2000-2001\")";
+            Utils.Validation.ValueType? type = getValueTypeFromStringMethod?.Invoke(null, [input, conf]) as Utils.Validation.ValueType?;
+            Assert.IsNull(type);
+        }
+
+        [TestMethod]
         [DataRow("TLIST(A1),2000,2001,2003", null)]
+        [DataRow("TLIST(T1),\"20001\",\"20002\"", null)]
+        [DataRow("TLIST(T1,\"20001-20002\")", null)]
+        [DataRow("TLIST(T1,\"20001\"-\"20002\")", null)]
+        [DataRow("TLIST(D1),\"20001010\",\"20001011\"", null)]
+        [DataRow("TLIST(D1,\"20001010-20001011\")", null)]
+        [DataRow("TLIST(D1,\"20001010\"-\"20001011\")", null)]
         [DataRow("\"TLIST(H1)\",\"20001\", \"20002\", \"20011\", \"20012\"", Utils.Validation.ValueType.ListOfStrings)]
         [DataRow("TLIST(T1)=\"20001\",\"20002\",\"20003\"", null)]
         [DataRow("TLIST(Q1):\"20001\",\"20002\",\"20003\",\"20004\"", null)]
         [DataRow("TLIST(M1),\"20001\",\"20002\",\"20003\"", null)]
         [DataRow("TLIST(W1),\"2000-50\",\"2000-51\",\"2000-52\"", null)]
+        [DataRow("TLIST(W1),\"202052\",\"202053\"", null)]
         [DataRow("TLIST(D1),\"2000/1010\",\"2000/1011\",\"2000/1012\"", null)]
         [DataRow("TLIST(A1, 2000-2003)", null)]
         [DataRow("TLIST(H1, \"20001,20012\")", null)]
@@ -569,6 +630,15 @@ namespace Px.Utils.UnitTests.SyntaxValidationTests
         [DataRow("TLIST(M1, \"2000/01-2000/03\")", null)]
         [DataRow("TLIST(W1, \"2000.50-2000.52\")", null)]
         [DataRow("TLIST(D1, \"10/10/2000-10/11/2000\")", null)]
+        [DataRow("TLIST(M1,\"200901\"-\"202610\")junk", null)]
+        [DataRow("TLIST(M1,\"20\"0901-\"202610\")", null)]
+        [DataRow("TLIST(M1,\"200901-202610\"),\"202611\"", null)]
+        [DataRow("TLIST(M1,\"\"200901-202610\"\")", null)]
+        [DataRow("TLIST(M1,\"200901-\"\"202610\")", null)]
+        [DataRow("TLIST(M1,\"2009 01-202610\")", null)]
+        [DataRow("TLIST(A2,\"2000-2010\")", null)]
+        [DataRow("TLIST(M1,\"20090X-202610\")", null)]
+        [DataRow("TLIST(M1,\"20090-202610\")", null)]
         public void IncorrectlyDefinedRangeAndSeriesTimeValuesReturnWithErrors(string timeval, Utils.Validation.ValueType? type)
         {
             // Arrange
