@@ -102,6 +102,23 @@ namespace Px.Utils.UnitTests.Validation.PxFileValidationTests
         }
 
         [TestMethod]
+        [DataRow("TIMEVAL", "TLIST(M1,\"200913-200914\")")]
+        [DataRow("TIMEVAL[fi]", "TLIST(A1,\"2000-2001\")")]
+        [DataRow("TIMEVAL", "TLIST(A1),\"2000\",\"2001\"")]
+        public async Task ValidateTimeValueWithoutDimensionSpecifierReturnsError(string keyword, string timeVal)
+        {
+            string source = TimeRangeFile(timeVal, ["2000", "2001"])
+                .Replace($"TIMEVAL(\"Vuosi\")={timeVal};", $"{keyword}={timeVal};");
+
+            ValidationResult result = await ValidateTimeRangeAsync(source);
+            ValidationFeedbackKey error = new(ValidationFeedbackLevel.Error, ValidationFeedbackRule.RequiredSpecifierDefinitionMissing);
+            Assert.IsTrue(result.FeedbackItems.TryGetValue(error, out List<ValidationFeedbackValue>? details));
+            Assert.IsNotNull(details);
+            Assert.HasCount(1, details);
+            Assert.Contains("TIMEVAL", details[0].AdditionalInfo ?? string.Empty);
+        }
+
+        [TestMethod]
         [DataRow(52, true)]
         [DataRow(53, false)]
         public async Task ValidateTimeRangeChecksWeekCount(int finalWeek, bool valid)
