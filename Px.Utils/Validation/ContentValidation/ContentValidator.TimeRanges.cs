@@ -67,8 +67,8 @@ namespace Px.Utils.Validation.ContentValidation
                     string timestamp = item.Trim().Trim(validator.Conf.Symbols.Value.StringDelimeter);
                     if (!TimeRange.HasTimestampFormat(timestamp, range.Interval, validator.Conf))
                     {
-                        unexpectedFormat = timestamp;
-                        break;
+                        unexpectedFormat ??= timestamp;
+                        continue;
                     }
                     if (!TryGetRangePeriod(timestamp, range.Interval, validator.Conf, out int period) ||
                         (startValid && endValid && (period < start || period > end)))
@@ -85,6 +85,10 @@ namespace Px.Utils.Validation.ContentValidation
                 }
                 if (unexpectedFormat is not null && startValid && endValid && start <= end)
                 {
+                    if (invalidValue is not null)
+                    {
+                        AddInvalidRangeFeedback(feedback, entry, range, validator, invalidValue);
+                    }
                     KeyValuePair<int, int> position = SyntaxValidationUtilityMethods.GetLineAndCharacterIndex(
                         dimensionEntry.KeyStartLineIndex, dimensionEntry.ValueStartIndex, dimensionEntry.LineChangeIndexes);
                     feedback.Add(new(
@@ -109,18 +113,28 @@ namespace Px.Utils.Validation.ContentValidation
                 }
                 if (invalidValue is not null || !complete)
                 {
-                    KeyValuePair<int, int> position = SyntaxValidationUtilityMethods.GetLineAndCharacterIndex(
-                        entry.KeyStartLineIndex, entry.ValueStartIndex, entry.LineChangeIndexes);
-                    string detail = invalidValue is null ? "missing periods or reversed endpoints" : $"invalid or out-of-range value '{invalidValue}'";
-                    feedback.Add(new(
-                        new(ValidationFeedbackLevel.Error, ValidationFeedbackRule.InvalidValueFound),
-                        new(validator._filename, position.Key, position.Value,
-                            $"TIMEVAL range {range.Start}{validator.Conf.Symbols.Value.TimeSeriesLimitsSeparator}{range.End} " +
-                            $"does not match dimension {entry.Key.FirstSpecifier}: {detail}.")
-                    ));
+                    AddInvalidRangeFeedback(feedback, entry, range, validator, invalidValue);
                 }
             }
             return feedback;
+        }
+
+        private static void AddInvalidRangeFeedback(
+            ValidationFeedback feedback,
+            ValidationStructuredEntry entry,
+            TimeRange range,
+            ContentValidator validator,
+            string? invalidValue)
+        {
+            KeyValuePair<int, int> position = SyntaxValidationUtilityMethods.GetLineAndCharacterIndex(
+                entry.KeyStartLineIndex, entry.ValueStartIndex, entry.LineChangeIndexes);
+            string detail = invalidValue is null ? "missing periods or reversed endpoints" : $"invalid or out-of-range value '{invalidValue}'";
+            feedback.Add(new(
+                new(ValidationFeedbackLevel.Error, ValidationFeedbackRule.InvalidValueFound),
+                new(validator._filename, position.Key, position.Value,
+                    $"TIMEVAL range {range.Start}{validator.Conf.Symbols.Value.TimeSeriesLimitsSeparator}{range.End} " +
+                    $"does not match dimension {entry.Key.FirstSpecifier}: {detail}.")
+            ));
         }
 
         private static bool TryGetRangePeriod(string timestamp, string interval, PxFileConfiguration conf, out int period)

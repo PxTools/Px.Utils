@@ -36,7 +36,7 @@ Before parsing metadata, it locates the first non-whitespace value after the top
 
 Validates metadata content (required keys, language definitions, dimension consistency).  
 File: `Validation/ContentValidation/ContentValidator.cs`  
-Partial files: `ValidationEntryFunctions.cs`, `ValidationFindKeywordFunctions.cs`, `UtilityMethods.cs`
+Partial files: `ValidationEntryFunctions.cs`, `ValidationFindKeywordFunctions.cs`, `ContentValidator.TimeRanges.cs`, `UtilityMethods.cs`
 
 Both `STUB` and `HEADING` entries are required for every language. A missing dimension axis is reported as an error, and the file is invalid for the built-in metadata builder and data reader.
 
@@ -44,10 +44,10 @@ Dimension type validation uses `PxFileConfiguration.TokenDefinitions.VariableTyp
 
 Short-form `TIMEVAL` ranges must match all consecutive time-dimension codes
 within their inclusive endpoints, with no codes outside the range. When codes
-are absent, default-language values are checked. If a checked value has an
-unexpected timestamp format, a warning is reported and continuity cannot be
-checked for that range. Supported TIMEVAL syntax
-is documented in [the PX specification](PXFILE_SPECIFICATION.md#timeval);
+are absent, default-language values are checked. An unexpected timestamp
+format produces a warning and prevents full continuity checks, but any
+detected invalid or out-of-range codes are still reported as errors. Supported
+TIMEVAL syntax is documented in [the PX specification](PXFILE_SPECIFICATION.md#timeval);
 full timestamp lists are not subject to the range completeness check.
 
 ### DataValidator
