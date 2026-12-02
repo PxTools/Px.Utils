@@ -42,7 +42,7 @@ Both `STUB` and `HEADING` entries are required for every language. A missing dim
 
 Dimension type validation uses `PxFileConfiguration.TokenDefinitions.VariableTypeTokens`. The first configured token for each dimension type is treated as the recommended primary value, while additional configured tokens are accepted as aliases and reported as warnings.
 
-Short-form `TIMEVAL` ranges must match all consecutive time-dimension codes
+`TIMEVAL` entries require a dimension specifier. Short-form `TIMEVAL` ranges must match all consecutive time-dimension codes
 within their inclusive endpoints, with no codes outside the range. When codes
 are absent, default-language values are checked. An unexpected timestamp
 format produces a warning and prevents full continuity checks, but any
