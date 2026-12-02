@@ -161,6 +161,23 @@ namespace Px.Utils.UnitTests.Validation.PxFileValidationTests
         }
 
         [TestMethod]
+        [DataRow("2005,01", "2005")]
+        [DataRow("01,2005", "2005")]
+        public async Task ValidateTimeRangeReportsKnownInvalidCodesAlongsideUnexpectedFormat(string timestamps, string invalidCode)
+        {
+            ValidationResult result = await ValidateTimeRangeAsync(TimeRangeFile(
+                "TLIST(A1,\"2000-2002\")", timestamps.Split(',')));
+            ValidationFeedbackKey error = new(ValidationFeedbackLevel.Error, ValidationFeedbackRule.InvalidValueFound);
+            ValidationFeedbackKey warning = new(ValidationFeedbackLevel.Warning, ValidationFeedbackRule.UnexpectedTimeValueCodeFormat);
+
+            Assert.IsTrue(result.FeedbackItems.TryGetValue(error, out List<ValidationFeedbackValue>? errors));
+            Assert.IsNotNull(errors);
+            Assert.HasCount(1, errors);
+            Assert.Contains(invalidCode, errors[0].AdditionalInfo ?? string.Empty);
+            Assert.IsTrue(result.FeedbackItems.ContainsKey(warning));
+        }
+
+        [TestMethod]
         public async Task UnexpectedTimeValueFormatDoesNotStopOtherValidation()
         {
             string source = TimeRangeFile("TLIST(A1,\"2001-2003\")", ["01", "02", "03"])
