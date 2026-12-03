@@ -422,7 +422,8 @@ namespace Px.Utils.UnitTests.Validation.PxFileValidationTests
                 .Replace("HEADING=\"Tiedot\";", "HEADING=\"Tiedot\";\r\nHEADING[en]=\"Contents\";")
                 .Replace("VALUES(\"Vuosi\")=\"Ensimmäinen\",\"Toinen\",\"Kolmas\";",
                     "VALUES(\"Vuosi\")=\"Ensimmäinen\",\"Toinen\",\"Kolmas\";\r\nVALUES[en](\"Year\")=\"First\",\"Second\",\"Third\";")
-                .Replace("CODES(\"Vuosi\")=\"2000\",\"2001\",\"2002\";", "CODES[en](\"Year\")=\"2000\",\"2001\",\"2002\";")
+                .Replace("CODES(\"Vuosi\")=\"2000\",\"2001\",\"2002\";",
+                    "CODES(\"Vuosi\")=\"2000\",\"2001\",\"2002\";\r\nCODES[en](\"Year\")=\"2000\",\"2001\",\"2002\";")
                 .Replace("TIMEVAL(\"Vuosi\")=TLIST(A1,\"2000\"-\"2002\");",
                     "TIMEVAL(\"Vuosi\")=TLIST(A1,\"2000\"-\"2002\");\r\nTIMEVAL[en](\"Year\")=TLIST(A1,\"2000\"-\"2002\");");
             ValidationResult good = await ValidateTimeRangeAsync(source);
