@@ -7,22 +7,39 @@ namespace Px.Utils.Validation.ContentValidation
     public sealed partial class ContentValidator
     {
         /// <summary>
-        /// Checks that each short TIMEVAL range matches its dimension codes or values.
+        /// Checks time dimension code formats and that each short TIMEVAL range matches its dimension codes or values.
         /// </summary>
         /// <param name="entries">Structured PX metadata entries.</param>
         /// <param name="validator">The content validator and its dimension context.</param>
-        /// <returns>Feedback for invalid ranges or dimension values whose format prevents continuity checks.</returns>
+        /// <returns>Feedback for invalid codes, ranges, or dimension values.</returns>
         public static ValidationFeedback? ValidateTimeRanges(ValidationStructuredEntry[] entries, ContentValidator validator)
         {
             ValidationFeedback feedback = [];
+            HashSet<(Dictionary<string, string[]> Axis, int DimensionIndex, string Interval)> reportedFormats = [];
             foreach (ValidationStructuredEntry entry in entries)
             {
                 if (entry.Key.Keyword != validator.Conf.Tokens.KeyWords.TimeVal ||
-                    entry.ValueType != ValueType.TimeValRange ||
-                    entry.Key.FirstSpecifier is null ||
-                    !TimeRange.TryParse(entry.Value, validator.Conf, out TimeRange range))
+                    entry.ValueType is not (ValueType.TimeValRange or ValueType.TimeValSeries) ||
+                    entry.Key.FirstSpecifier is null)
                 {
                     continue;
+                }
+
+                TimeRange range = default;
+                bool isRange = entry.ValueType == ValueType.TimeValRange;
+                string interval;
+                if (isRange)
+                {
+                    if (!TimeRange.TryParse(entry.Value, validator.Conf, out range)) continue;
+                    interval = range.Interval;
+                }
+                else
+                {
+                    int intervalStart = entry.Value.IndexOf(validator.Conf.Symbols.Value.TimeSeriesIntervalStart);
+                    int intervalEnd = entry.Value.IndexOf(validator.Conf.Symbols.Value.TimeSeriesIntervalEnd);
+                    if (intervalStart < 0 || intervalEnd <= intervalStart) continue;
+                    interval = entry.Value[(intervalStart + 1)..intervalEnd].Trim();
+                    if (!validator.Conf.Tokens.Time.TimeIntervalTokens.Contains(interval)) continue;
                 }
 
                 string language = entry.Key.Language ?? validator._defaultLanguage ?? string.Empty;
@@ -41,9 +58,16 @@ namespace Px.Utils.Validation.ContentValidation
                     }
                 }
 
-                ValidationStructuredEntry? dimensionEntry = FindDimensionEntry(entries, validator, dimensionNames, validator.Conf.Tokens.KeyWords.VariableValueCodes);
+                List<ValidationStructuredEntry> codeEntries = [];
+                foreach ((string currentLanguage, string name) in dimensionNames)
+                {
+                    ValidationStructuredEntry? codeEntry = FindDimensionEntry(entries, validator, [(currentLanguage, name)], validator.Conf.Tokens.KeyWords.VariableValueCodes);
+                    if (codeEntry is not null && !codeEntries.Contains(codeEntry)) codeEntries.Add(codeEntry);
+                }
+                ValidationStructuredEntry? dimensionEntry = codeEntries.FirstOrDefault();
                 if (dimensionEntry is null)
                 {
+                    if (!isRange) continue;
                     List<(string Language, string Name)> defaultNames = [.. dimensionNames.Where(name => name.Language == validator._defaultLanguage)];
                     dimensionEntry = FindDimensionEntry(entries, validator, defaultNames, validator.Conf.Tokens.KeyWords.VariableValues);
                     if (dimensionEntry is null && defaultNames.Count > 0)
@@ -56,21 +80,44 @@ namespace Px.Utils.Validation.ContentValidation
                 }
                 if (dimensionEntry is null || dimensionEntry.ValueType is not (ValueType.StringValue or ValueType.ListOfStrings)) continue;
 
+                bool unexpectedFormat = false;
+                IEnumerable<ValidationStructuredEntry> entriesToCheck = codeEntries.Count > 0 ? codeEntries : [dimensionEntry];
+                foreach (ValidationStructuredEntry codeEntry in entriesToCheck)
+                {
+                    if (codeEntry.ValueType is not (ValueType.StringValue or ValueType.ListOfStrings)) continue;
+                    foreach (string item in SyntaxValidationUtilityMethods.GetListItemsFromString(
+                        codeEntry.Value, validator.Conf.Symbols.Value.ListSeparator, validator.Conf.Symbols.Value.StringDelimeter))
+                    {
+                        string timestamp = item.Trim().Trim(validator.Conf.Symbols.Value.StringDelimeter);
+                        if (TryNormalizeDimensionTimestamp(timestamp, interval, validator.Conf, out string normalizedTimestamp) &&
+                            ((isRange && ReferenceEquals(codeEntry, dimensionEntry)) ||
+                             TryGetRangePeriod(normalizedTimestamp, interval, validator.Conf, out _))) continue;
+                        if (ReferenceEquals(codeEntry, dimensionEntry)) unexpectedFormat = true;
+                        if (reportedFormats.Add((axis, dimensionIndex, interval)))
+                        {
+                            KeyValuePair<int, int> position = SyntaxValidationUtilityMethods.GetLineAndCharacterIndex(
+                                codeEntry.KeyStartLineIndex, codeEntry.ValueStartIndex, codeEntry.LineChangeIndexes);
+                            feedback.Add(new(
+                                new(ValidationFeedbackLevel.Error, ValidationFeedbackRule.UnexpectedTimeValueCodeFormat),
+                                new(validator._filename, position.Key, position.Value,
+                                    $"{codeEntry.Key.Keyword} value '{timestamp}' does not match interval {interval}.")
+                            ));
+                        }
+                        break;
+                    }
+                }
+                if (!isRange) continue;
+
                 bool startValid = TryGetRangePeriod(range.Start, range.Interval, validator.Conf, out int start);
                 bool endValid = TryGetRangePeriod(range.End, range.Interval, validator.Conf, out int end);
                 HashSet<int> uniquePeriods = [];
                 string? invalidValue = !startValid ? range.Start : !endValid ? range.End : null;
-                string? unexpectedFormat = null;
                 foreach (string item in SyntaxValidationUtilityMethods.GetListItemsFromString(
                     dimensionEntry.Value, validator.Conf.Symbols.Value.ListSeparator, validator.Conf.Symbols.Value.StringDelimeter))
                 {
                     string timestamp = item.Trim().Trim(validator.Conf.Symbols.Value.StringDelimeter);
-                    if (!TimeRange.HasTimestampFormat(timestamp, range.Interval, validator.Conf))
-                    {
-                        unexpectedFormat ??= timestamp;
-                        continue;
-                    }
-                    if (!TryGetRangePeriod(timestamp, range.Interval, validator.Conf, out int period) ||
+                    if (!TryNormalizeDimensionTimestamp(timestamp, range.Interval, validator.Conf, out string normalizedTimestamp)) continue;
+                    if (!TryGetRangePeriod(normalizedTimestamp, range.Interval, validator.Conf, out int period) ||
                         (startValid && endValid && (period < start || period > end)))
                     {
                         invalidValue ??= timestamp;
@@ -83,20 +130,12 @@ namespace Px.Utils.Validation.ContentValidation
                         }
                     }
                 }
-                if (unexpectedFormat is not null && startValid && endValid && start <= end)
+                if (unexpectedFormat && startValid && endValid && start <= end)
                 {
                     if (invalidValue is not null)
                     {
                         AddInvalidRangeFeedback(feedback, entry, range, validator, invalidValue);
                     }
-                    KeyValuePair<int, int> position = SyntaxValidationUtilityMethods.GetLineAndCharacterIndex(
-                        dimensionEntry.KeyStartLineIndex, dimensionEntry.ValueStartIndex, dimensionEntry.LineChangeIndexes);
-                    feedback.Add(new(
-                        new(ValidationFeedbackLevel.Warning, ValidationFeedbackRule.UnexpectedTimeValueCodeFormat),
-                        new(validator._filename, position.Key, position.Value,
-                            $"Cannot check TIMEVAL range continuity for dimension {entry.Key.FirstSpecifier}: " +
-                            $"{dimensionEntry.Key.Keyword} value '{unexpectedFormat}' does not match interval {range.Interval}.")
-                    ));
                     continue;
                 }
                 SortedSet<int> periods = [.. uniquePeriods];
@@ -135,6 +174,21 @@ namespace Px.Utils.Validation.ContentValidation
                     $"TIMEVAL range {range.Start}{validator.Conf.Symbols.Value.TimeSeriesLimitsSeparator}{range.End} " +
                     $"does not match dimension {entry.Key.FirstSpecifier}: {detail}.")
             ));
+        }
+
+        private static bool TryNormalizeDimensionTimestamp(string timestamp, string interval, PxFileConfiguration conf, out string normalizedTimestamp)
+        {
+            normalizedTimestamp = timestamp;
+            char identifier = interval == conf.Tokens.Time.HalfYearInterval ? 'H' :
+                interval == conf.Tokens.Time.QuarterYearInterval ? 'Q' :
+                interval == conf.Tokens.Time.MonthInterval ? 'M' :
+                interval == conf.Tokens.Time.WeekInterval ? 'W' : '\0';
+            if (identifier != '\0')
+            {
+                if (timestamp.Length <= 4 || timestamp[4] != identifier) return false;
+                normalizedTimestamp = timestamp.Remove(4, 1);
+            }
+            return TimeRange.HasTimestampFormat(normalizedTimestamp, interval, conf);
         }
 
         private static bool TryGetRangePeriod(string timestamp, string interval, PxFileConfiguration conf, out int period)

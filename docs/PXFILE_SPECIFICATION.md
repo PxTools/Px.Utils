@@ -131,7 +131,7 @@ Some keywords have special value types. These are described in the following sec
 - Timeval has two value types unique to the entry:
 	- **Interval specifier** is one of the following: ```A1```, ```H1```, ```Q1```, ```M1```, ```W1```.
 	- The interval specifiers are not strings, so they are not marked by ```"``` characters.
-	- **timestamp** depends on the interval specifier:
+	- **timestamp** in a `TIMEVAL` list or range endpoint depends on the interval specifier:
 		- A1 -> ```YYYY``` where ```Y``` is ```0-9```.
 		- H1 -> ```YYYYH```, where ```Y``` is ```0-9``` and ```H``` is ```1``` or ```2```.
 		- Q1 -> ```YYYYQ```, where ```Y``` is ```0-9``` and ```Q``` is ```1-4```.
@@ -147,7 +147,15 @@ Some keywords have special value types. These are described in the following sec
 	2. The range format:
 		- The range token is either ```TLIST(XX, "AAAA-ZZZZ")``` or ```TLIST(XX, "AAAA"-"ZZZZ")```, where ```XX``` is an interval specifier and ```AAAA``` and ```ZZZZ``` are timestamps. No other quote arrangement or items after the token are allowed.
 		- All time dimension values between the start and end, inclusive, are expected.
-		- Examples: ```TLIST(A1, "2000-2002")``` and ```TLIST(A1, "2000"-"2002")```.
+		- Examples: ```TLIST(A1, "2000-2002")``` and ```TLIST(M1, "199501"-"199503")```.
+- Time dimension `CODES` use the following formats for the interval defined by `TIMEVAL`:
+	- `A1`: `YYYY`, for example `1995`, `1996`, `1997`.
+	- `H1`: `YYYYHh`, where `h` is `1` or `2`, for example `1995H1`, `1995H2`, `1996H1`.
+	- `Q1`: `YYYYQq`, where `q` is `1-4`, for example `1995Q1`, `1995Q2`, `1995Q3`.
+	- `M1`: `YYYYMmm`, where `mm` is `01-12`, for example `1995M01`, `1995M02`, `1995M03`.
+	- `W1`: `YYYYWww`, where `ww` is `01-52`, for example `1995W01`, `1995W02`, `1995W03`.
+	- `YYYY` consists of four digits. The interval letter is uppercase and is part of the code, but not of the `TIMEVAL` timestamps. For example, `CODES("Month")="1995M01","1995M02";` matches `TIMEVAL("Month")=TLIST(M1,"199501-199502");`.
+	- If `CODES` are absent for a `TIMEVAL` range, default-language `VALUES` are checked using the same formats. With a `TIMEVAL` list and no `CODES`, value labels need not use these formats.
 
 ## Content requirements
 
