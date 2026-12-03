@@ -23,7 +23,7 @@ namespace Px.Utils.UnitTests.BinaryData.ValueConverters
             ReadOnlySpan<byte> bytes = ms.ToArray();
             DoubleDataValue[] output = new DoubleDataValue[input.Length];
             codec.Read(bytes, output);
-            Assert.AreEqual(input.Length, output.Length);
+            Assert.HasCount(input.Length, output);
             for (int i = 0; i < input.Length; i++)
             {
                 Assert.AreEqual(DataValueType.Exists, output[i].Type);
@@ -70,7 +70,7 @@ namespace Px.Utils.UnitTests.BinaryData.ValueConverters
             ReadOnlySpan<byte> bytes = ms.ToArray();
             DecimalDataValue[] output = new DecimalDataValue[input.Length];
             codec.Read(bytes, output);
-            Assert.AreEqual(input.Length, output.Length);
+            Assert.HasCount(input.Length, output);
             for (int i = 0; i < input.Length; i++)
             {
                 Assert.AreEqual(DataValueType.Exists, output[i].Type);

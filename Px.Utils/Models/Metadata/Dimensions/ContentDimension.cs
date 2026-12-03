@@ -17,6 +17,9 @@ namespace Px.Utils.Models.Metadata.Dimensions
         /// </summary>
         public override ContentValueList Values { get; }
 
+        /// <summary>
+        /// Initializes a content dimension from a list of content values.
+        /// </summary>
         /// <param name="code">Unique code among the dimensions of the metadata matrix</param>
         /// <param name="name">Multilanguage name of the dimension</param>
         /// <param name="additionalProperties">Properties of the dimension, excluding the required properties</param>
@@ -32,6 +35,9 @@ namespace Px.Utils.Models.Metadata.Dimensions
             Values = values;
         }
 
+        /// <summary>
+        /// Initializes a content dimension from an ordered list of content dimension values.
+        /// </summary>
         /// <param name="code">Unique code among the dimensions of the metadata matrix</param>
         /// <param name="name">Multilanguage name of the dimension</param>
         /// <param name="additionalProperties">Properties of the dimension, excluding the required properties</param>
@@ -46,6 +52,12 @@ namespace Px.Utils.Models.Metadata.Dimensions
             Values = new(values);
         }
 
+        /// <summary>
+        /// Creates a content dimension containing values in the order specified by a dimension map.
+        /// </summary>
+        /// <param name="map">The map that selects and orders dimension values.</param>
+        /// <returns>A transformed content dimension.</returns>
+        /// <exception cref="ArgumentException">A mapped value code is not present in this dimension.</exception>
         public override ContentDimension GetTransform(IDimensionMap map)
         {
             ContentValueList newValues = new(map.ValueCodes.Select(code =>

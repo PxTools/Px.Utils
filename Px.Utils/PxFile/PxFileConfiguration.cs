@@ -2,10 +2,19 @@ using Px.Utils.Models.Metadata.Enums;
 
 namespace Px.Utils.PxFile
 {
+    /// <summary>
+    /// Configures the symbols, tokens, and metadata rules used to parse PX files.
+    /// </summary>
     public class PxFileConfiguration
     {
+        /// <summary>
+        /// Defines the punctuation symbols used by PX file syntax.
+        /// </summary>
         public class SymbolDefinitions
         {
+            /// <summary>
+            /// Defines symbols used in metadata keys and key parameters.
+            /// </summary>
             public class KeySymbols
             {
                 private const char LIST_SEPARATOR_DEFAULT = ',';
@@ -15,18 +24,28 @@ namespace Px.Utils.PxFile
                 private const char SPECIFIER_PARAM_END_DEFAULT = ')';
                 private const char STRING_DELIMETER_DEFAULT = '"';
 
+                /// <summary>Gets or sets the separator between key list values.</summary>
                 public char ListSeparator { get; set; } = LIST_SEPARATOR_DEFAULT;
+                /// <summary>Gets or sets the opening character for a language parameter.</summary>
                 public char LangParamStart { get; set; } = LANG_PARAM_START_DEFAULT;
+                /// <summary>Gets or sets the closing character for a language parameter.</summary>
                 public char LangParamEnd { get; set; } = LANG_PARAM_END_DEFAULT;
+                /// <summary>Gets or sets the opening character for a specifier parameter.</summary>
                 public char SpecifierParamStart { get; set; } = SPECIFIER_PARAM_START_DEFAULT;
+                /// <summary>Gets or sets the closing character for a specifier parameter.</summary>
                 public char SpecifierParamEnd { get; set; } = SPECIFIER_PARAM_END_DEFAULT;
+                /// <summary>Gets or sets the character used to delimit key strings.</summary>
                 public char StringDelimeter { get; set; } = STRING_DELIMETER_DEFAULT;
 
                 private KeySymbols() { }
 
+                /// <summary>Gets the default key-symbol configuration.</summary>
                 public static KeySymbols DefaultKeySymbols => new();
             }
 
+            /// <summary>
+            /// Defines symbols used in PX metadata values.
+            /// </summary>
             public class ValueSymbols
             {
                 private const char STRING_DELIMETER_DEFAULT = '"';
@@ -36,15 +55,22 @@ namespace Px.Utils.PxFile
                 private const char TIME_SERIES_LIMITS_SEPARATOR_DEFAULT = '-';
                 private const string DATETIME_FORMAT_DEFAULT = "yyyyMMdd HH:mm";
 
+                /// <summary>Gets or sets the character used to delimit value strings.</summary>
                 public char StringDelimeter { get; set; } = STRING_DELIMETER_DEFAULT;
+                /// <summary>Gets or sets the separator between values in a list.</summary>
                 public char ListSeparator { get; set; } = LIST_SEPARATOR_DEFAULT;
+                /// <summary>Gets or sets the opening character for a time-series interval.</summary>
                 public char TimeSeriesIntervalStart { get; set; } = TIME_SERIES_INTERVAL_START_DEFAULT;
+                /// <summary>Gets or sets the closing character for a time-series interval.</summary>
                 public char TimeSeriesIntervalEnd { get; set; } = TIME_SERIES_INTERVAL_END_DEFAULT;
+                /// <summary>Gets or sets the separator between time-series limits.</summary>
                 public char TimeSeriesLimitsSeparator { get; set; } = TIME_SERIES_LIMITS_SEPARATOR_DEFAULT;
+                /// <summary>Gets or sets the format used to parse date and time values.</summary>
                 public string DateTimeFormat { get; set; } = DATETIME_FORMAT_DEFAULT;
 
                 private ValueSymbols() { }
 
+                /// <summary>Gets the default value-symbol configuration.</summary>
                 public static ValueSymbols DefaultValueSymbols => new();
             }
 
@@ -53,12 +79,18 @@ namespace Px.Utils.PxFile
             private const char LINE_BREAK_DEFAULT = '\n';
             private const char END_OF_STREAM_DEFAULT = '\0';
 
+            /// <summary>Gets or sets the separator between a keyword and its value.</summary>
             public char KeywordSeparator { get; set; } = KEYWORD_SEPARATOR_DEFAULT;
+            /// <summary>Gets or sets the character that terminates a metadata entry.</summary>
             public char EntrySeparator { get; set; } = ENTRY_SEPARATOR_DEFAULT;
+            /// <summary>Gets or sets the line-break character used by the file syntax.</summary>
             public char Linebreak { get; set; } = LINE_BREAK_DEFAULT;
+            /// <summary>Gets or sets the marker used to represent end of stream.</summary>
             public char EndOfStream { get; set; } = END_OF_STREAM_DEFAULT;
 
+            /// <summary>Gets or sets the symbols used in keys.</summary>
             public KeySymbols Key { get; set; }
+            /// <summary>Gets or sets the symbols used in values.</summary>
             public ValueSymbols Value { get; set; }
 
             private SymbolDefinitions()
@@ -67,11 +99,18 @@ namespace Px.Utils.PxFile
                 Value = ValueSymbols.DefaultValueSymbols;
             }
 
+            /// <summary>Gets the default syntax-symbol configuration.</summary>
             public static SymbolDefinitions DefaultSymbols => new();
         }
 
+        /// <summary>
+        /// Defines the keyword and value tokens recognized in PX files.
+        /// </summary>
         public class TokenDefinitions
         {
+            /// <summary>
+            /// Defines tokens used to describe time values and intervals.
+            /// </summary>
             public class TimeValue
             {
                 private const string TIME_INTERVAL_INDICATOR = "TLIST";
@@ -85,15 +124,25 @@ namespace Px.Utils.PxFile
 
                 private const string DATETIME_FORMAT_STRING = "yyyyMMdd HH:mm";
 
+                /// <summary>Gets or sets the token that introduces a time interval.</summary>
                 public string TimeIntervalIndicator { get; set; } = TIME_INTERVAL_INDICATOR;
+                /// <summary>Gets or sets the token for a yearly interval.</summary>
                 public string YearInterval { get; set; } = YEAR_INTERVAL;
+                /// <summary>Gets or sets the token for a half-year interval.</summary>
                 public string HalfYearInterval { get; set; } = HALF_YEAR_INTERVAL;
+                /// <summary>Gets or sets the token for a quarterly interval.</summary>
                 public string QuarterYearInterval { get; set; } = QUARTER_YEAR_INTERVAL;
+                /// <summary>Gets or sets the token for a monthly interval.</summary>
                 public string MonthInterval { get; set; } = MONTH_INTERVAL;
+                /// <summary>Gets or sets the token for a weekly interval.</summary>
                 public string WeekInterval { get; set; } = WEEK_INTERVAL;
+                /// <summary>Gets or sets the token for a trimester interval.</summary>
                 public string TrimesterInterval { get; set; } = TRIMESTER_INTERVAL;
+                /// <summary>Gets or sets the token for a daily interval.</summary>
                 public string DayInterval { get; set; } = DAY_INTERVAL;
+                /// <summary>Gets or sets the date and time format token.</summary>
                 public string DateTimeFormatString { get; set; } = DATETIME_FORMAT_STRING;
+                /// <summary>Gets the supported time interval tokens.</summary>
                 public string[] TimeIntervalTokens { get; } = [
                     YEAR_INTERVAL, 
                     HALF_YEAR_INTERVAL, 
@@ -104,6 +153,7 @@ namespace Px.Utils.PxFile
 
                 private TimeValue() { }
 
+                /// <summary>Gets the default time-value token configuration.</summary>
                 public static TimeValue DefaultTimeValue => new();
             }
 
@@ -133,6 +183,9 @@ namespace Px.Utils.PxFile
                 public static VariableTypeTokens DefaultVariableTypeTokens => new();
             }
 
+            /// <summary>
+            /// Defines the metadata keywords recognized by the PX parser.
+            /// </summary>
             public class KeyWordTokens
             {
                 private const string DATA = "DATA";
@@ -160,47 +213,81 @@ namespace Px.Utils.PxFile
                 private const string CONTACT = "CONTACT";
                 private const string VALUE_NOTE = "VALUENOTE";
 
+                /// <summary>Gets or sets the DATA section keyword.</summary>
                 public string Data { get; set; } = DATA;
+                /// <summary>Gets or sets the code-page keyword.</summary>
                 public string CodePage { get; set; } = CODEPAGE;
+                /// <summary>Gets or sets the default-language keyword.</summary>
                 public string DefaultLanguage { get; set; } = DEFAULT_LANGUAGE;
+                /// <summary>Gets or sets the available-languages keyword.</summary>
                 public string AvailableLanguages { get; set; } = AVAILABLE_LANGUAGES;
+                /// <summary>Gets or sets the content-variable identifier keyword.</summary>
                 public string ContentVariableIdentifier { get; set; } = CONTENT_VARIABLE_IDENTIFIER;
+                /// <summary>Gets or sets the dimension-code keyword.</summary>
                 public string DimensionCode { get; set; } = VARIABLE_CODE;
+                /// <summary>Gets or sets the variable value-codes keyword.</summary>
                 public string VariableValueCodes { get; set; } = VARIABLE_VALUE_CODES;
+                /// <summary>Gets or sets the variable values keyword.</summary>
                 public string VariableValues { get; set; } = VARIABLE_VALUES;
+                /// <summary>Gets or sets the units keyword.</summary>
                 public string Units { get; set; } = UNITS;
+                /// <summary>Gets or sets the last-updated keyword.</summary>
                 public string LastUpdated { get; set; } = LAST_UPDATED;
+                /// <summary>Gets or sets the precision keyword.</summary>
                 public string Precision { get; set; } = PRECISION;
+                /// <summary>Gets or sets the decimals keyword.</summary>
                 public string Decimals { get; set; } = DECIMALS;
+                /// <summary>Gets or sets the show-decimals keyword.</summary>
                 public string ShowDecimals { get; set; } = SHOWDECIMALS;
+                /// <summary>Gets or sets the dimension default-value keyword.</summary>
                 public string DimensionDefaultValue { get; set; } = DIMENSION_DEFAULT_VALUE;
+                /// <summary>Gets or sets the time-value keyword.</summary>
                 public string TimeVal { get; set; } = TIME_VAL;
+                /// <summary>Gets or sets the map keyword.</summary>
                 public string Map { get; set; } = MAP;
+                /// <summary>Gets or sets the dimension-type keyword.</summary>
                 public string DimensionType { get; set; } = DIMENSION_TYPE;
+                /// <summary>Gets or sets the stub-dimensions keyword.</summary>
                 public string StubDimensions { get; set; } = STUB_DIMENSIONS;
+                /// <summary>Gets or sets the heading-dimensions keyword.</summary>
                 public string HeadingDimensions { get; set; } = HEADING_DIMENSIONS;
+                /// <summary>Gets or sets the character-set keyword.</summary>
                 public string Charset { get; set; } = CHARSET;
+                /// <summary>Gets or sets the table identifier keyword.</summary>
                 public string TableId { get; set; } = TABLEID;
+                /// <summary>Gets or sets the description keyword.</summary>
                 public string Description { get; set; } = DESCRIPTION;
+                /// <summary>Gets or sets the contact keyword.</summary>
                 public string Contact { get; set; } = CONTACT;
+                /// <summary>Gets or sets the value-note keyword.</summary>
                 public string ValueNote { get; set; } = VALUE_NOTE;
 
                 private KeyWordTokens() { }
 
+                /// <summary>Gets the default keyword configuration.</summary>
                 public static KeyWordTokens DefaultKeyWordTokens => new();
             }
 
+            /// <summary>
+            /// Defines tokens for Boolean values.
+            /// </summary>
             public class BooleanTokens
             {
                 private const string YES = "YES";
                 private const string NO = "NO";
 
+                /// <summary>Gets or sets the token representing <see langword="true"/>.</summary>
                 public string Yes { get; set; } = YES;
+                /// <summary>Gets or sets the token representing <see langword="false"/>.</summary>
                 public string No { get; set; } = NO;
 
+                /// <summary>Gets the default Boolean-token configuration.</summary>
                 public static BooleanTokens DefaultBooleanTokens => new();
             }
             
+            /// <summary>
+            /// Defines tokens for missing and special data values.
+            /// </summary>
             public class DataValueTokens
             {
                 private const string DATA_IS_MISSING = "\".\"";
@@ -211,36 +298,56 @@ namespace Px.Utils.PxFile
                 private const string MISSING6 = "\"......\"";
                 private const string DATA_IS_NONE = "\"-\"";
                 
+                /// <summary>Gets the token representing a missing value.</summary>
                 public string DataIsMissing { get; } = DATA_IS_MISSING;
+                /// <summary>Gets the token representing a category that does not apply.</summary>
                 public string DataCategoryNotApplicable { get; } = DATA_CATEGORY_NOT_APPLICABLE;
+                /// <summary>Gets the token representing a confidential value.</summary>
                 public string DataIsConfidential { get; } = DATA_IS_CONFIDENTIAL;
+                /// <summary>Gets the token representing unavailable data.</summary>
                 public string DataIsNotAvailable { get; } = DATA_IS_NOT_AVAILABLE;
+                /// <summary>Gets the token representing data that was not requested.</summary>
                 public string DataHasNotBeenAsked { get; } = DATA_HAS_NOT_BEEN_ASKED;
+                /// <summary>Gets the sixth missing-value token.</summary>
                 public string Missing6 { get; } = MISSING6;
+                /// <summary>Gets the token representing a nil value.</summary>
                 public string DataIsNone { get; } = DATA_IS_NONE;
 
+                /// <summary>Gets the default data-value token configuration.</summary>
                 public static DataValueTokens DefaultDataValueTokens=> new();
             }
 
+            /// <summary>
+            /// Defines tokens used in database alias files.
+            /// </summary>
             public class DatabaseTokens
             {
                 private const string INDEX = "_INDEX";
                 private const char LANGUAGE_SEPARATOR = '_';
 
+                /// <summary>Gets the database index token.</summary>
                 public string Index { get; } = INDEX;
+                /// <summary>Gets the character separating a database name from its language code.</summary>
                 public char LanguageSeparator { get; } = LANGUAGE_SEPARATOR;
 
+                /// <summary>Gets the default database-token configuration.</summary>
                 public static DatabaseTokens DefaultDatabaseTokens => new();
             }
 
+            /// <summary>Gets or sets the time-value tokens.</summary>
             public TimeValue Time { get; set; }
 
+            /// <summary>Gets or sets the metadata keyword tokens.</summary>
             public KeyWordTokens KeyWords { get; set; }
 
+            /// <summary>Gets or sets the tokens that map variable types to dimension types.</summary>
             public VariableTypeTokens VariableTypes { get; set; }
+            /// <summary>Gets or sets the Boolean tokens.</summary>
             public BooleanTokens Booleans { get; set; }
             
+            /// <summary>Gets the tokens for missing and special data values.</summary>
             public DataValueTokens DataValues { get; set; }
+            /// <summary>Gets the database alias-file tokens.</summary>
             public DatabaseTokens Database { get; set; }
 
             private TokenDefinitions()
@@ -253,23 +360,39 @@ namespace Px.Utils.PxFile
                 Database = DatabaseTokens.DefaultDatabaseTokens;
             }
 
+            /// <summary>Gets the default token configuration.</summary>
             public static TokenDefinitions DefaultTokens => new();
         }
 
+        /// <summary>
+        /// Defines the metadata value types assigned to content entries.
+        /// </summary>
         public class ContentConfiguration
         {
+            /// <summary>
+            /// Defines how content-entry keywords map to metadata property types.
+            /// </summary>
             public class EntryValueTypes
             {
                 private const MetaPropertyType STUB = MetaPropertyType.MultilanguageTextArray;
                 private const MetaPropertyType HEADING = MetaPropertyType.MultilanguageTextArray;
 
+                /// <summary>Gets or sets the property type used for STUB entries.</summary>
                 public MetaPropertyType Stub { get; set; } = STUB;
+                /// <summary>Gets or sets the property type used for HEADING entries.</summary>
                 public MetaPropertyType Heading { get; set; } = HEADING;
 
+                /// <summary>Gets the default entry-value-type configuration.</summary>
                 public static EntryValueTypes DefaultEntryValueTypes => new();
 
+                /// <summary>Gets or sets additional keyword-to-property-type mappings.</summary>
                 public Dictionary<string, MetaPropertyType> PropertyTypeDefinitions { get; set; } = [];
 
+                /// <summary>
+                /// Builds the property-type lookup using the supplied configuration.
+                /// </summary>
+                /// <param name="conf">The PX file configuration containing the token and type mappings.</param>
+                /// <returns>A dictionary mapping content-entry keywords to property types.</returns>
                 public static Dictionary<string, MetaPropertyType> GetTypeDictionary(PxFileConfiguration conf)
                 {
                     Dictionary<string, MetaPropertyType> typeDictionary = new()
@@ -287,6 +410,7 @@ namespace Px.Utils.PxFile
                 }
             }
 
+            /// <summary>Gets or sets the configured content-entry value types.</summary>
             public EntryValueTypes EntryTypes { get; set; }
 
             private ContentConfiguration()
@@ -294,11 +418,15 @@ namespace Px.Utils.PxFile
                 EntryTypes = EntryValueTypes.DefaultEntryValueTypes;
             }
 
+            /// <summary>Gets the default content configuration.</summary>
             public static ContentConfiguration DefaultValues => new();
         }
 
+        /// <summary>Gets or sets the PX syntax symbols.</summary>
         public SymbolDefinitions Symbols { get; set; }
+        /// <summary>Gets or sets the PX token definitions.</summary>
         public TokenDefinitions Tokens { get; set; }
+        /// <summary>Gets or sets the content metadata configuration.</summary>
         public ContentConfiguration Content { get; set; }
 
         private PxFileConfiguration()
@@ -308,6 +436,7 @@ namespace Px.Utils.PxFile
             Content = ContentConfiguration.DefaultValues;
         }
 
+        /// <summary>Gets a new configuration populated with the default PX symbols and tokens.</summary>
         public static PxFileConfiguration Default => new();
     }
 }

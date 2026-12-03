@@ -121,6 +121,8 @@ namespace Px.Utils.BinaryData
         /// </param>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>A task representing the asynchronous read operation.</returns>
-        public abstract Task ReadFromStreamAsync(Stream source, IMatrixMap readMap, IMatrixMap blobMap, IMatrixMap bufferMap, Memory<DoubleDataValue> buffer, long? streamDataPositionIndex, CancellationToken ct);
+        public abstract Task ReadFromStreamAsync(
+            Stream source, IMatrixMap readMap, IMatrixMap blobMap, IMatrixMap bufferMap,
+            Memory<DoubleDataValue> buffer, long? streamDataPositionIndex, CancellationToken ct);
     }
 }

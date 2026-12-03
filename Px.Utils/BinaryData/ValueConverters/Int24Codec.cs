@@ -16,13 +16,6 @@ namespace Px.Utils.BinaryData.ValueConverters
         static int IBinaryValueCodec.ByteCount => ByteCount;
 
         internal const int SentinelStart = 8388601; // 0x00800009 relative start in 24-bit signed range top
-        private const int Missing = SentinelStart;
-        private const int CanNotRepresent = SentinelStart + 1;
-        private const int Confidential = SentinelStart + 2;
-        private const int NotAcquired = SentinelStart + 3;
-        private const int NotAsked = SentinelStart + 4;
-        private const int Empty = SentinelStart + 5;
-        private const int Nill = SentinelStart + 6; // 0x007FFFFF (signed top in 24-bit)
 
         private const int SignBitMask24 = 0x00800000;
         private const int SignExtensionMask32 = unchecked((int)0xFF000000);
@@ -140,17 +133,7 @@ namespace Px.Utils.BinaryData.ValueConverters
         /// <returns>The corresponding sentinel value as a <see cref="int"/>.</returns>
         private static int MapTo(DataValueType type)
         {
-            return type switch
-            {
-                DataValueType.Missing => Missing,
-                DataValueType.CanNotRepresent => CanNotRepresent,
-                DataValueType.Confidential => Confidential,
-                DataValueType.NotAcquired => NotAcquired,
-                DataValueType.NotAsked => NotAsked,
-                DataValueType.Empty => Empty,
-                DataValueType.Nill => Nill,
-                _ => throw new ArgumentOutOfRangeException(nameof(type))
-            };
+            return SentinelStart + SentinelValueMapping.GetOffset(type);
         }
 
         /// <summary>
@@ -160,21 +143,9 @@ namespace Px.Utils.BinaryData.ValueConverters
         /// <returns>The corresponding <see cref="DataValueType"/>.</returns>
         private static DataValueType MapFrom(int value)
         {
-            if (value >= SentinelStart)
-            {
-                return value switch
-                {
-                    Missing => DataValueType.Missing,
-                    CanNotRepresent => DataValueType.CanNotRepresent,
-                    Confidential => DataValueType.Confidential,
-                    NotAcquired => DataValueType.NotAcquired,
-                    NotAsked => DataValueType.NotAsked,
-                    Empty => DataValueType.Empty,
-                    Nill => DataValueType.Nill,
-                    _ => DataValueType.Exists
-                };
-            }
-            return DataValueType.Exists;
+            return value < SentinelStart
+                ? DataValueType.Exists
+                : SentinelValueMapping.GetType(value - SentinelStart);
         }
     }
 }

@@ -135,7 +135,7 @@ namespace Px.Utils.PxFile.Data
             {
                 if (TryProcessTopLevelKeywordByte(buffer[i], ref state))
                 {
-                    return bufferStart + i - state.KeywordBytes.Length + 1;
+                    return bufferStart + i - state.KeywordSearchState.KeywordBytes.Length + 1;
                 }
             }
 
@@ -294,24 +294,8 @@ namespace Px.Utils.PxFile.Data
                 state.IsInString = true;
                 return false;
             }
-            if (currentByte == state.EntrySeparator)
-            {
-                state.Reset();
-                return false;
-            }
-            if (!state.IsAtEntryStart || IsWhitespace(currentByte))
-            {
-                return false;
-            }
-            if (state.MatchedKeywordBytes < state.KeywordBytes.Length && currentByte == state.KeywordBytes[state.MatchedKeywordBytes])
-            {
-                state.MatchedKeywordBytes++;
-                return state.MatchedKeywordBytes == state.KeywordBytes.Length;
-            }
 
-            state.IsAtEntryStart = false;
-            state.MatchedKeywordBytes = 0;
-            return false;
+            return TryProcessEntryKeywordByte(currentByte, ref state.KeywordSearchState);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -377,19 +361,9 @@ namespace Px.Utils.PxFile.Data
 
         private struct TopLevelKeywordSearchState(byte[] keywordBytes, byte entrySeparator, byte stringDelimiter)
         {
-            public readonly byte[] KeywordBytes = keywordBytes;
-            public readonly byte EntrySeparator = entrySeparator;
             public readonly byte StringDelimiter = stringDelimiter;
-            public int MatchedKeywordBytes;
-            public bool IsAtEntryStart = true;
+            public EntryKeywordSearchState KeywordSearchState = new(keywordBytes, entrySeparator);
             public bool IsInString;
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Reset()
-            {
-                MatchedKeywordBytes = 0;
-                IsAtEntryStart = true;
-            }
         }
     }
 }

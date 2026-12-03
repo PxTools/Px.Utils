@@ -2,6 +2,9 @@ using System.Linq;
 
 namespace Px.Utils.Models.Metadata.ExtensionMethods
 {
+    /// <summary>
+    /// Extension methods for working with matrix maps.
+    /// </summary>
     public static class MatrixMapExtensions
     {
         /// <summary>

@@ -7,6 +7,12 @@ using System.Threading.Tasks;
 
 namespace Px.Utils.Validation.ContentValidation
 {
+    /// <summary>
+    /// Searches structured metadata entries and returns feedback when a content-level rule is violated.
+    /// </summary>
+    /// <param name="entries">The structured metadata entries to inspect.</param>
+    /// <param name="validator">The content validator providing configuration and validation state.</param>
+    /// <returns>Feedback for a detected issue, or <see langword="null"/> when no issue is found.</returns>
     public delegate ValidationFeedback? ContentValidationFindKeywordValidator(ValidationStructuredEntry[] entries, ContentValidator validator);
 
     /// <summary>
@@ -14,6 +20,9 @@ namespace Px.Utils.Validation.ContentValidation
     /// </summary>
     public sealed partial class ContentValidator
     {
+        /// <summary>
+        /// Gets the default functions used to search metadata entries for required and recommended content.
+        /// </summary>
         public List<ContentValidationFindKeywordValidator> DefaultContentValidationFindKeywordFunctions { get; } = [
             ValidateFindDefaultLanguage,
             ValidateFindAvailableLanguages,

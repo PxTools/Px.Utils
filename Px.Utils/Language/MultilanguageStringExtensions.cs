@@ -1,5 +1,8 @@
 ﻿namespace Px.Utils.Language
 {
+    /// <summary>
+    /// Extension methods for <see cref="MultilanguageString"/>.
+    /// </summary>
     public static class MultilanguageStringExtensions
     {
         /// <summary>
