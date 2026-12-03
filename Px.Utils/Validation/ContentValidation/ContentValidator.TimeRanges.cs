@@ -80,8 +80,8 @@ namespace Px.Utils.Validation.ContentValidation
                 }
                 if (dimensionEntry is null || dimensionEntry.ValueType is not (ValueType.StringValue or ValueType.ListOfStrings)) continue;
 
-                bool unexpectedFormat = false;
                 IEnumerable<ValidationStructuredEntry> entriesToCheck = codeEntries.Count > 0 ? codeEntries : [dimensionEntry];
+                HashSet<ValidationStructuredEntry> entriesWithUnexpectedFormat = [];
                 foreach (ValidationStructuredEntry codeEntry in entriesToCheck)
                 {
                     if (codeEntry.ValueType is not (ValueType.StringValue or ValueType.ListOfStrings)) continue;
@@ -92,7 +92,7 @@ namespace Px.Utils.Validation.ContentValidation
                         if (TryNormalizeDimensionTimestamp(timestamp, interval, validator.Conf, out string normalizedTimestamp) &&
                             ((isRange && ReferenceEquals(codeEntry, dimensionEntry)) ||
                              TryGetRangePeriod(normalizedTimestamp, interval, validator.Conf, out _))) continue;
-                        if (ReferenceEquals(codeEntry, dimensionEntry)) unexpectedFormat = true;
+                        entriesWithUnexpectedFormat.Add(codeEntry);
                         if (reportedFormats.Add((axis, dimensionIndex, interval)))
                         {
                             KeyValuePair<int, int> position = SyntaxValidationUtilityMethods.GetLineAndCharacterIndex(
@@ -110,46 +110,51 @@ namespace Px.Utils.Validation.ContentValidation
 
                 bool startValid = TryGetRangePeriod(range.Start, range.Interval, validator.Conf, out int start);
                 bool endValid = TryGetRangePeriod(range.End, range.Interval, validator.Conf, out int end);
-                HashSet<int> uniquePeriods = [];
+                bool rangeOrderValid = startValid && endValid && start <= end;
+                bool complete = rangeOrderValid;
                 string? invalidValue = !startValid ? range.Start : !endValid ? range.End : null;
-                foreach (string item in SyntaxValidationUtilityMethods.GetListItemsFromString(
-                    dimensionEntry.Value, validator.Conf.Symbols.Value.ListSeparator, validator.Conf.Symbols.Value.StringDelimeter))
+                foreach (ValidationStructuredEntry codeEntry in entriesToCheck)
                 {
-                    string timestamp = item.Trim().Trim(validator.Conf.Symbols.Value.StringDelimeter);
-                    if (!TryNormalizeDimensionTimestamp(timestamp, range.Interval, validator.Conf, out string normalizedTimestamp)) continue;
-                    if (!TryGetRangePeriod(normalizedTimestamp, range.Interval, validator.Conf, out int period) ||
-                        (startValid && endValid && (period < start || period > end)))
+                    if (codeEntry.ValueType is not (ValueType.StringValue or ValueType.ListOfStrings)) continue;
+
+                    HashSet<int> uniquePeriods = [];
+                    foreach (string item in SyntaxValidationUtilityMethods.GetListItemsFromString(
+                        codeEntry.Value, validator.Conf.Symbols.Value.ListSeparator, validator.Conf.Symbols.Value.StringDelimeter))
                     {
-                        invalidValue ??= timestamp;
-                    }
-                    else
-                    {
-                        if (!uniquePeriods.Add(period))
+                        string timestamp = item.Trim().Trim(validator.Conf.Symbols.Value.StringDelimeter);
+                        if (!TryNormalizeDimensionTimestamp(timestamp, range.Interval, validator.Conf, out string normalizedTimestamp)) continue;
+                        if (!TryGetRangePeriod(normalizedTimestamp, range.Interval, validator.Conf, out int period) ||
+                            (startValid && endValid && (period < start || period > end)))
+                        {
+                            invalidValue ??= timestamp;
+                        }
+                        else if (!uniquePeriods.Add(period))
                         {
                             invalidValue ??= timestamp;
                         }
                     }
-                }
-                if (unexpectedFormat && startValid && endValid && start <= end)
-                {
-                    if (invalidValue is not null)
+
+                    if (entriesWithUnexpectedFormat.Contains(codeEntry) && rangeOrderValid) continue;
+
+                    SortedSet<int> periods = [.. uniquePeriods];
+                    bool listComplete = periods.Count > 0 && periods.Min == start && periods.Max == end;
+                    int? previous = null;
+                    foreach (int period in periods)
                     {
-                        AddInvalidRangeFeedback(feedback, entry, range, validator, invalidValue);
+                        if (previous is not null && !AreConsecutive(previous.Value, period, range.Interval, validator.Conf))
+                        {
+                            listComplete = false;
+                            break;
+                        }
+                        previous = period;
                     }
-                    continue;
-                }
-                SortedSet<int> periods = [.. uniquePeriods];
-                bool complete = periods.Count > 0 && periods.Min == start && periods.Max == end;
-                int? previous = null;
-                foreach (int period in periods)
-                {
-                    if (previous is not null && !AreConsecutive(previous.Value, period, range.Interval, validator.Conf))
+
+                    if (!listComplete)
                     {
                         complete = false;
-                        break;
                     }
-                    previous = period;
                 }
+
                 if (invalidValue is not null || !complete)
                 {
                     AddInvalidRangeFeedback(feedback, entry, range, validator, invalidValue);
