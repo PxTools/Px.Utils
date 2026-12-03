@@ -535,6 +535,9 @@ namespace Px.Utils.UnitTests.SyntaxValidationTests
         [DataRow("TLIST(Q1, \"20001-20004\")", Utils.Validation.ValueType.TimeValRange)]
         [DataRow("TLIST(M1, \"200001-200003\")", Utils.Validation.ValueType.TimeValRange)]
         [DataRow("TLIST(M1,\"200901\"-\"202610\")", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST(H1,\"20001\"-\"20002\")", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST(Q1,\"20001\"-\"20004\")", Utils.Validation.ValueType.TimeValRange)]
+        [DataRow("TLIST(W1,\"200001\"-\"200002\")", Utils.Validation.ValueType.TimeValRange)]
         [DataRow("TLIST ( M1 , \"200901\" - \"202610\" )", Utils.Validation.ValueType.TimeValRange)]
         [DataRow("TLIST(W1,\"202053-202101\")", Utils.Validation.ValueType.TimeValRange)]
         [DataRow("TLIST(W1,\"202153-202201\")", Utils.Validation.ValueType.TimeValRange)]
@@ -639,6 +642,11 @@ namespace Px.Utils.UnitTests.SyntaxValidationTests
         [DataRow("TLIST(A2,\"2000-2010\")", null)]
         [DataRow("TLIST(M1,\"20090X-202610\")", null)]
         [DataRow("TLIST(M1,\"20090-202610\")", null)]
+        [DataRow("TLIST(H1,\"2000H1\"-\"2000H2\")", null)]
+        [DataRow("TLIST(Q1,\"2000Q1\"-\"2000Q2\")", null)]
+        [DataRow("TLIST(M1,\"2000M01\"-\"2000M02\")", null)]
+        [DataRow("TLIST(W1,\"2000W01\"-\"2000W02\")", null)]
+        [DataRow("TLIST(M1),\"2000M01\",\"2000M02\"", null)]
         public void IncorrectlyDefinedRangeAndSeriesTimeValuesReturnWithErrors(string timeval, Utils.Validation.ValueType? type)
         {
             // Arrange
