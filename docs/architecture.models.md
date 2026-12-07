@@ -62,6 +62,11 @@ Task<MatrixMetadata> BuildAsync(IAsyncEnumerable<KeyValuePair<string, string>> m
 
 Helpers: `MetadataEntryKeyBuilder`, `ValueParserUtilities`, `MetadataEntryKey`.
 
+The metadata builder extracts and normalizes short `TIMEVAL` ranges independently
+of validation and assumes its input has already passed PX file validation. Range
+syntax, endpoint formats, period bounds and dimension consistency are checked by
+the validation pipeline rather than the builder.
+
 `PxFileConfiguration.TokenDefinitions.VariableTypeTokens` exposes a configurable `Dictionary<string, DimensionType>` (`Mappings`) used by both parsing and validation for `VARIABLE-TYPE` values. The dictionary uses `StringComparer.OrdinalIgnoreCase`, so lookups are case-insensitive by default. Custom aliases can be added by inserting additional keys into `Mappings`.
 
 ## Extension Methods
