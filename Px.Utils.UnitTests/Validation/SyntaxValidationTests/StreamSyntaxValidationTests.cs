@@ -564,7 +564,7 @@ namespace Px.Utils.UnitTests.SyntaxValidationTests
         }
 
         [TestMethod]
-        public void TimeRangeWithConfiguredSymbolsValidatesAndBuilds()
+        public void TimeRangeWithConfiguredSymbolsValidates()
         {
             PxFileConfiguration conf = PxFileConfiguration.Default;
             conf.Symbols.Value.TimeSeriesIntervalStart = '[';
@@ -574,7 +574,6 @@ namespace Px.Utils.UnitTests.SyntaxValidationTests
             string input = "TLIST[M1,'200901'~'200902']";
             Utils.Validation.ValueType? type = getValueTypeFromStringMethod?.Invoke(null, [input, conf]) as Utils.Validation.ValueType?;
             Assert.AreEqual(Utils.Validation.ValueType.TimeValRange, type);
-            Assert.AreEqual("200901~200902", Px.Utils.ModelBuilders.ValueParserUtilities.GetTimeValValueRangeString(input, conf));
         }
 
         [TestMethod]
@@ -627,6 +626,8 @@ namespace Px.Utils.UnitTests.SyntaxValidationTests
         [DataRow("TLIST(W1),\"202052\",\"202053\"", null)]
         [DataRow("TLIST(D1),\"2000/1010\",\"2000/1011\",\"2000/1012\"", null)]
         [DataRow("TLIST(A1, 2000-2003)", null)]
+        [DataRow("TLIST(A1,\"9000-9001\",\"9002-9003\")", null)]
+        [DataRow("TLIST(A1,\"9000-9001-9002\")", null)]
         [DataRow("TLIST(H1, \"20001,20012\")", null)]
         [DataRow("TLIST(T1, \"20001/20003\"", null)]
         [DataRow("TLIST(Q1, \"2001-2004\")", null)]

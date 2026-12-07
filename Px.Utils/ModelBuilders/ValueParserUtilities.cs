@@ -1,7 +1,6 @@
 using Px.Utils.Models.Metadata.Enums;
 using Px.Utils.Models.Metadata.ExtensionMethods;
 using Px.Utils.PxFile;
-using Px.Utils.Validation;
 using System.Globalization;
 
 namespace Px.Utils.ModelBuilders
@@ -72,21 +71,35 @@ namespace Px.Utils.ModelBuilders
         }
 
         /// <summary>
-        /// Removes the interval entry from the beginning of a time value string
-        /// and returns the rest as a string if the range format is used.
+        /// Extracts the normalized range from a previously validated TIMEVAL value.
         /// </summary>
-        /// <param name="input">The complete timeval value in one language.</param>
-        /// <param name="conf">Configuration used for parsing the value strings and the interval part.</param>
-        /// <returns> Value string excluding the interval part. If the right format is not used an exception is thrown.</returns>
-        /// <exception cref="ArgumentException">Thrown when the input string is not in the correct format.</exception>
+        /// <param name="input">The complete, validated TIMEVAL range in one language.</param>
+        /// <param name="conf">Configuration used for parsing the range delimiters.</param>
+        /// <returns>The range endpoints joined by the configured range separator.</returns>
+        /// <exception cref="ArgumentException">Thrown when the delimiters needed to extract the range are missing.</exception>
         public static string GetTimeValValueRangeString(string input, PxFileConfiguration? conf = null)
         {
             conf ??= PxFileConfiguration.Default;
-            if (!TimeRange.TryParse(input, conf, out TimeRange range))
+            char quote = conf.Symbols.Value.StringDelimeter;
+            char separator = conf.Symbols.Value.TimeSeriesLimitsSeparator;
+            int firstQuote = input.IndexOf(quote);
+            int separatorIndex = firstQuote < 0 ? -1 : input.IndexOf(separator, firstQuote + 1);
+            if (separatorIndex < 0)
             {
-                throw new ArgumentException($"Invalid time value range string. {input} is not in valid range format.");
+                throw new ArgumentException("Cannot extract a time value range: required delimiters are missing.", nameof(input));
             }
-            return $"{range.Start}{conf.Symbols.Value.TimeSeriesLimitsSeparator}{range.End}";
+
+            ReadOnlySpan<char> start = input.AsSpan(firstQuote + 1, separatorIndex - firstQuote - 1).TrimEnd();
+            ReadOnlySpan<char> remainder = input.AsSpan(separatorIndex + 1).TrimStart();
+            if (!start.IsEmpty && start[^1] == quote) start = start[..^1];
+            if (!remainder.IsEmpty && remainder[0] == quote) remainder = remainder[1..];
+            int lastQuote = remainder.IndexOf(quote);
+            if (lastQuote < 0)
+            {
+                throw new ArgumentException("Cannot extract a time value range: required delimiters are missing.", nameof(input));
+            }
+            ReadOnlySpan<char> end = remainder[..lastQuote];
+            return $"{start}{separator}{end}";
         }
 
         /// <summary>
@@ -110,5 +123,6 @@ namespace Px.Utils.ModelBuilders
 
             return DimensionType.Unknown;
         }
+
     }
 }

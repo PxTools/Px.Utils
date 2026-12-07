@@ -45,8 +45,10 @@ Dimension type validation uses `PxFileConfiguration.TokenDefinitions.VariableTyp
 `TIMEVAL` entries require a dimension specifier. Time dimension codes must match
 the interval-specific formats in [the PX specification](PXFILE_SPECIFICATION.md#timeval);
 incorrect formats are errors for both ranges and timestamp lists. Range endpoints
-contain digits only. At most one format error is reported per dimension and
-interval, even when multiple translations contain invalid codes. A short-form
+contain digits only. Syntax and content validation use a validation-layer range
+parser independent of the metadata builder's range extraction. At most one format
+error is reported per dimension and interval, even when multiple translations
+contain invalid codes. A short-form
 range must match all consecutive time-dimension codes within its inclusive
 endpoints, with no codes outside the range. When codes
 are absent for a range, default-language values are checked in the same format.
