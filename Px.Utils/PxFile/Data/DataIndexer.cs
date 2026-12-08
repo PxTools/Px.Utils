@@ -3,6 +3,9 @@ using System.Runtime.CompilerServices;
 
 namespace Px.Utils.PxFile.Data
 {
+    /// <summary>
+    /// Maps positions in a target matrix map to linear indexes in a complete matrix map.
+    /// </summary>
     public sealed class DataIndexer
     {
         /// <summary>

@@ -4,6 +4,12 @@ using System.Globalization;
 
 namespace Px.Utils.Validation.ContentValidation
 {
+    /// <summary>
+    /// Validates one structured metadata entry and returns feedback when it is invalid.
+    /// </summary>
+    /// <param name="entry">The metadata entry to validate.</param>
+    /// <param name="validator">The content validator providing configuration and validation state.</param>
+    /// <returns>Feedback for a detected issue, or <see langword="null"/> when the entry passes.</returns>
     public delegate ValidationFeedback? ContentValidationEntryValidator(ValidationStructuredEntry entry, ContentValidator validator);
     
     /// <summary>
@@ -11,6 +17,9 @@ namespace Px.Utils.Validation.ContentValidation
     /// </summary>
     public sealed partial class ContentValidator
     {
+        /// <summary>
+        /// Gets the default functions used to validate individual metadata entries.
+        /// </summary>
         public List<ContentValidationEntryValidator> DefaultContentValidationEntryFunctions { get; } = [
             ValidateUnexpectedSpecifiers,
             ValidateUnexpectedLanguageParams,

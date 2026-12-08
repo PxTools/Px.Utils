@@ -17,6 +17,9 @@ namespace Px.Utils.Models.Metadata.Dimensions
         /// </summary>
         public TimeDimensionInterval Interval { get; }
 
+        /// <summary>
+        /// Initializes a time dimension from a value list and interval.
+        /// </summary>
         /// <param name="code">Unique code among all the dimensions of the metadata matrix</param>
         /// <param name="name">Multilanguage name of the dimension</param>
         /// <param name="additionalProperties">Properties of the dimension, excluding the required properties</param>
@@ -32,6 +35,9 @@ namespace Px.Utils.Models.Metadata.Dimensions
             Interval = interval;
         }
 
+        /// <summary>
+        /// Initializes a time dimension from an ordered list of values and interval.
+        /// </summary>
         /// <param name="code">Unique code among all the dimensions of the metadata matrix</param>
         /// <param name="name">Multilanguage name of the dimension</param>
         /// <param name="additionalProperties">Properties of the dimension, excluding the required properties</param>
@@ -49,6 +55,12 @@ namespace Px.Utils.Models.Metadata.Dimensions
 
         #region Interface implementations
 
+        /// <summary>
+        /// Creates a time dimension containing values in the order specified by a dimension map.
+        /// </summary>
+        /// <param name="map">The map that selects and orders dimension values.</param>
+        /// <returns>A transformed time dimension with the same interval and metadata.</returns>
+        /// <exception cref="ArgumentException">A mapped value code is not present in this dimension.</exception>
         public override TimeDimension GetTransform(IDimensionMap map)
         {
             ValueList newValues = new (map.ValueCodes.Select(code =>

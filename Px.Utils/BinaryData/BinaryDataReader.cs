@@ -182,7 +182,9 @@ namespace Px.Utils.BinaryData
         /// <param name="buffer">The flat buffer where decoded <see cref="DoubleDataValue"/>s are written following <paramref name="bufferMap"/> ordering.</param>
         /// <param name="streamDataPositionIndex">Optional stream data start index. Defaults to null (interpreted as stream at beginning of header).</param>
         /// <param name="ct">Cancellation token.</param>
-        public override async Task ReadFromStreamAsync(Stream source, IMatrixMap readMap, IMatrixMap blobMap, IMatrixMap bufferMap, Memory<DoubleDataValue> buffer, long? streamDataPositionIndex, CancellationToken ct)
+        public override async Task ReadFromStreamAsync(
+            Stream source, IMatrixMap readMap, IMatrixMap blobMap, IMatrixMap bufferMap,
+            Memory<DoubleDataValue> buffer, long? streamDataPositionIndex, CancellationToken ct)
         {
             if (!readMap.IsSubmapOf(blobMap)) throw new ArgumentException("The blob does not contain the entire target set.");
             if (!readMap.IsSubmapOf(bufferMap)) throw new ArgumentException($"Can not write the entire target set into the provided {nameof(buffer)}.");
@@ -357,21 +359,9 @@ namespace Px.Utils.BinaryData
 
             if (!streamDataStartLinearIndex.HasValue)
             {
-                // Stream is positioned at the beginning of the header.
                 if (_headerLengthBytes > 0)
                 {
-                    long remaining = _headerLengthBytes;
-                    while (remaining > 0)
-                    {
-                        ct.ThrowIfCancellationRequested();
-                        int toRead = (int)Math.Min(remaining, mem.Length);
-                        int read = await source.ReadAsync(mem[..toRead], ct);
-                        if (read == 0)
-                        {
-                            throw new EndOfStreamException("Unexpected end of stream while skipping header.");
-                        }
-                        remaining -= read;
-                    }
+                    await SkipHeaderAsync(source, mem, ct);
                 }
 
                 chunkBase = _headerLengthBytes;
@@ -395,8 +385,7 @@ namespace Px.Utils.BinaryData
 
                 if (readFromChunk == 0)
                 {
-                    if (processed < readMapSize) throw new EndOfStreamException("Unexpected end of stream while reading blob data.");
-                    break;
+                    throw new EndOfStreamException("Unexpected end of stream while reading blob data.");
                 }
 
                 if ((readFromChunk % bytesPerValue) != 0)
@@ -421,6 +410,22 @@ namespace Px.Utils.BinaryData
 
                 chunkBase = chunkEnd;
                 readFromChunk = 0;
+            }
+        }
+
+        private async Task SkipHeaderAsync(Stream source, Memory<byte> buffer, CancellationToken ct)
+        {
+            long remaining = _headerLengthBytes;
+            while (remaining > 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                int toRead = (int)Math.Min(remaining, buffer.Length);
+                int read = await source.ReadAsync(buffer[..toRead], ct);
+                if (read == 0)
+                {
+                    throw new EndOfStreamException("Unexpected end of stream while skipping header.");
+                }
+                remaining -= read;
             }
         }
 

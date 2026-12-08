@@ -18,20 +18,7 @@ namespace Px.Utils.BinaryData.ValueConverters
         static int IBinaryValueCodec.ByteCount => ByteCount;
 
         private const int MissingSentinelBits = 0x00000001;
-        private const int CanNotRepresentSentinelBits = MissingSentinelBits + 1;
-        private const int ConfidentialSentinelBits = MissingSentinelBits + 2;
-        private const int NotAcquiredSentinelBits = MissingSentinelBits + 3;
-        private const int NotAskedSentinelBits = MissingSentinelBits + 4;
-        private const int EmptySentinelBits = MissingSentinelBits + 5;
         private const int NillSentinelBits = MissingSentinelBits + 6;
-
-        private static readonly float Missing = BitConverter.Int32BitsToSingle(MissingSentinelBits);
-        private static readonly float CanNotRepresent = BitConverter.Int32BitsToSingle(CanNotRepresentSentinelBits);
-        private static readonly float Confidential = BitConverter.Int32BitsToSingle(ConfidentialSentinelBits);
-        private static readonly float NotAcquired = BitConverter.Int32BitsToSingle(NotAcquiredSentinelBits);
-        private static readonly float NotAsked = BitConverter.Int32BitsToSingle(NotAskedSentinelBits);
-        private static readonly float Empty = BitConverter.Int32BitsToSingle(EmptySentinelBits);
-        private static readonly float Nill = BitConverter.Int32BitsToSingle(NillSentinelBits);
 
         /// <summary>
         /// Reads a single 32-bit little-endian encoded float value into a <see cref="DoubleDataValue"/>.
@@ -115,17 +102,7 @@ namespace Px.Utils.BinaryData.ValueConverters
         /// <returns>The corresponding sentinel value as a <see cref="float"/>.</returns>
         private static float MapTo(DataValueType type)
         {
-            return type switch
-            {
-                DataValueType.Missing => Missing,
-                DataValueType.CanNotRepresent => CanNotRepresent,
-                DataValueType.Confidential => Confidential,
-                DataValueType.NotAcquired => NotAcquired,
-                DataValueType.NotAsked => NotAsked,
-                DataValueType.Empty => Empty,
-                DataValueType.Nill => Nill,
-                _ => throw new ArgumentOutOfRangeException(nameof(type))
-            };
+            return BitConverter.Int32BitsToSingle(MissingSentinelBits + SentinelValueMapping.GetOffset(type));
         }
 
         /// <summary>
@@ -138,17 +115,7 @@ namespace Px.Utils.BinaryData.ValueConverters
             int bits = BitConverter.SingleToInt32Bits(value);
             if (bits >= MissingSentinelBits && bits <= NillSentinelBits)
             {
-                return bits switch
-                {
-                    MissingSentinelBits => DataValueType.Missing,
-                    CanNotRepresentSentinelBits => DataValueType.CanNotRepresent,
-                    ConfidentialSentinelBits => DataValueType.Confidential,
-                    NotAcquiredSentinelBits => DataValueType.NotAcquired,
-                    NotAskedSentinelBits => DataValueType.NotAsked,
-                    EmptySentinelBits => DataValueType.Empty,
-                    NillSentinelBits => DataValueType.Nill,
-                    _ => DataValueType.Exists
-                };
+                return SentinelValueMapping.GetType(bits - MissingSentinelBits);
             }
             return DataValueType.Exists;
         }

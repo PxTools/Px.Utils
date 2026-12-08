@@ -159,6 +159,7 @@ namespace Px.Utils.BinaryData.ValueConverters
             }
 
             float f = (float)v;
+            // Exact round-trip equality is required to avoid selecting a lossy float codec.
             return (double)f == v;
         }
     }

@@ -47,6 +47,12 @@ namespace Px.Utils.Models.Metadata
         [JsonIgnore]
         IReadOnlyList<IDimensionMap> IMatrixMap.DimensionMaps => Dimensions;
 
+        /// <summary>
+        /// Creates matrix metadata containing dimensions in the order specified by a matrix map.
+        /// </summary>
+        /// <param name="map">The map that selects and orders dimensions and their values.</param>
+        /// <returns>Transformed metadata with the selected dimensions.</returns>
+        /// <exception cref="ArgumentException">A mapped dimension code is not present in this metadata.</exception>
         public MatrixMetadata GetTransform(IMatrixMap map)
         {
             List<Dimension> newDimensions = map.DimensionMaps.Select(map =>

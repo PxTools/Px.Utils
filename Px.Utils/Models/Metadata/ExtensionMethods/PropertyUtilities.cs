@@ -5,6 +5,9 @@ using System.Globalization;
 
 namespace Px.Utils.Models.Metadata.ExtensionMethods
 {
+    /// <summary>
+    /// Extension methods for converting and inspecting metadata property values.
+    /// </summary>
     public static class PropertyUtilities
     {
         /// <summary>

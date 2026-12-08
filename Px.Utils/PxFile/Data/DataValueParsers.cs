@@ -5,6 +5,9 @@ using System.Runtime.CompilerServices;
 
 namespace Px.Utils.PxFile.Data
 {
+    /// <summary>
+    /// Parses PX data-section tokens into numeric values and missing-value representations.
+    /// </summary>
     public static class DataValueParsers
     {
         const int decimalPlaceShift = 10;
