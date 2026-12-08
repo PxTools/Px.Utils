@@ -91,16 +91,12 @@ namespace Px.Utils.PxFile
                 public string QuarterYearInterval { get; set; } = QUARTER_YEAR_INTERVAL;
                 public string MonthInterval { get; set; } = MONTH_INTERVAL;
                 public string WeekInterval { get; set; } = WEEK_INTERVAL;
-                public string TrimesterInterval { get; set; } = TRIMESTER_INTERVAL;
-                public string DayInterval { get; set; } = DAY_INTERVAL;
                 public string DateTimeFormatString { get; set; } = DATETIME_FORMAT_STRING;
                 public string[] TimeIntervalTokens { get; } = [
                     YEAR_INTERVAL, 
                     HALF_YEAR_INTERVAL, 
                     QUARTER_YEAR_INTERVAL, 
-                    MONTH_INTERVAL, WEEK_INTERVAL,
-                    TRIMESTER_INTERVAL, 
-                    DAY_INTERVAL];
+                    MONTH_INTERVAL, WEEK_INTERVAL];
 
                 private TimeValue() { }
 

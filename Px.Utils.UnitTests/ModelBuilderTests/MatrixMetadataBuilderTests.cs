@@ -405,6 +405,26 @@ namespace Px.Utils.UnitTests.ModelBuilderTests
         #region Time Dimension Tests
 
         [TestMethod]
+        [DataRow("TLIST(A1,\"2015-2022\")", '-', "2015-2022")]
+        [DataRow("TLIST(A1,\"2015\"-\"2022\")", '-', "2015-2022")]
+        [DataRow("TLIST(A1,\"2015\" ~ \"2022\")", '~', "2015~2022")]
+        public void BuildTimeRangeStoresNormalizedRange(string timeVal, char separator, string expected)
+        {
+            List<KeyValuePair<string, string>> entries = [.. PxFileMetaEntries_Robust_1_Language_With_Range_Time_Dimension.Entries
+                .Select(entry => entry.Key == "TIMEVAL(\"Vuosi\")"
+                    ? new KeyValuePair<string, string>(entry.Key, timeVal)
+                    : entry)];
+            PxFileConfiguration conf = PxFileConfiguration.Default;
+            conf.Symbols.Value.TimeSeriesLimitsSeparator = separator;
+            MatrixMetadata metadata = new MatrixMetadataBuilder(conf).Build(entries);
+            TimeDimension time = metadata.Dimensions.OfType<TimeDimension>().Single();
+
+            Assert.AreEqual(TimeDimensionInterval.Year, time.Interval);
+            Assert.IsInstanceOfType<StringProperty>(time.AdditionalProperties["TIMEVAL"]);
+            Assert.AreEqual(expected, ((StringProperty)time.AdditionalProperties["TIMEVAL"]).Value);
+        }
+
+        [TestMethod]
         public void MultiLangTimeDimensionBuildTest()
         {
             TimeDimension? timeDimension = (TimeDimension?)Actual_3Lang.Dimensions.Find(d => d.Type == DimensionType.Time);

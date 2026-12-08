@@ -91,5 +91,6 @@ namespace Px.Utils.Validation
         NoPxFilesFound = 62,
         MissingStubDimensions = 64,
         MissingHeadingDimensions = 65,
+        UnexpectedTimeValueCodeFormat = 66,
     }
 }
