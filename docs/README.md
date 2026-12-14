@@ -77,6 +77,8 @@ The entries need to be in the same key-value format as the output of the ```PxFi
  ```ReadDecimalDataValues(DecimalDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete)``` reads data from the px-file into the provided buffer. There are simillary named methods for reading data in to other types of buffers.
  The data will be written in to the buffer in order, starting form the offset.
 
+The reader uses a 64 KiB stream read buffer by default for both synchronous and asynchronous reads. Pass `readBufferSize` to either constructor to override it.
+
 **IMPORTANT!** The target map must have the same order as the complete file map. This is for performance reasons, we do not want to move back and forth in the file or generate a second indexer for placing the data in the buffer.
 
 The reader works with non-seekable streams too, such as network or blob download streams. The async methods use truly asynchronous stream reads, so they don't block a thread while waiting for I/O. With a non-seekable stream, keep using the same reader instance for consecutive partial reads.

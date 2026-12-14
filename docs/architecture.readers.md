@@ -32,6 +32,8 @@ void ReadDecimalDataValues(DecimalDataValue[] buffer, int offset, IMatrixMap tar
 Async variants available. Implements `IDisposable`.  
 Depends on: `PxFileConfiguration`.
 
+Both constructors default to a 64 KiB stream read buffer for sync and async reads. This reduces refill overhead on large reads, especially for async I/O. Pass `readBufferSize` to override it.
+
 When constructed at stream position `0`, `PxFileStreamDataReader` uses an internal trusted-input locator to find the first non-whitespace value following the top-level `DATA=` entry. This path retains quote-aware top-level matching but assumes that the PX syntax was validated before reading. The overload that accepts `dataStart` requires that value's absolute raw byte offset and avoids a metadata rescan; use a validated `SyntaxValidationResult.DataStartStreamPosition` when one is available.
 
 The reader is forward-only and never seeks backwards to find data. Its pipeline is shared by the sync and async methods:

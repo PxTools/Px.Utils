@@ -17,6 +17,8 @@ namespace Px.Utils.PxFile.Data
     /// </remarks>
     public sealed class PxFileStreamDataReader : IPxFileStreamDataReader, IDisposable
     {
+        private const int DefaultReadBufferSize = 64 * 1024;
+
         private readonly PxDataSectionInput _input;
         private bool _disposed; // default false
         private readonly PxFileConfiguration _conf;
@@ -32,8 +34,8 @@ namespace Px.Utils.PxFile.Data
         /// </summary>
         /// <param name="stream">Px file stream</param>
         /// <param name="conf">Px file syntax configuration</param>
-        /// <param name="readBufferSize">The size of the buffer used for reading from the stream.</param>
-        public PxFileStreamDataReader(Stream stream, PxFileConfiguration? conf = null, int readBufferSize = 4096)
+        /// <param name="readBufferSize">The size of the buffer used for reading from the stream, in bytes. Defaults to 64 KiB.</param>
+        public PxFileStreamDataReader(Stream stream, PxFileConfiguration? conf = null, int readBufferSize = DefaultReadBufferSize)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(readBufferSize);
@@ -49,8 +51,8 @@ namespace Px.Utils.PxFile.Data
         /// <param name="stream">Px file stream</param>
         /// <param name="dataStart">Absolute raw byte offset of the first non-whitespace data value after DATA=.</param>
         /// <param name="conf">Px file syntax configuration</param>
-        /// <param name="readBufferSize">The size of the buffer used for reading from the stream.</param>
-        public PxFileStreamDataReader(Stream stream, long dataStart, PxFileConfiguration? conf = null, int readBufferSize = 4096)
+        /// <param name="readBufferSize">The size of the buffer used for reading from the stream, in bytes. Defaults to 64 KiB.</param>
+        public PxFileStreamDataReader(Stream stream, long dataStart, PxFileConfiguration? conf = null, int readBufferSize = DefaultReadBufferSize)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentOutOfRangeException.ThrowIfNegative(dataStart);
