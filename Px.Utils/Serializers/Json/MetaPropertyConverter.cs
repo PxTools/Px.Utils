@@ -12,6 +12,11 @@ namespace Px.Utils.Serializers.Json
     /// </summary>
     public class MetaPropertyConverter : JsonConverter<MetaProperty>
     {
+        /// <summary>
+        /// Determines whether the converter can handle the specified type.
+        /// </summary>
+        /// <param name="typeToConvert">The type to inspect.</param>
+        /// <returns><see langword="true"/> when the type derives from <see cref="MetaProperty"/>.</returns>
         public override bool CanConvert(Type typeToConvert)
         {
             return typeToConvert.IsAssignableTo(typeof(MetaProperty));
@@ -19,6 +24,13 @@ namespace Px.Utils.Serializers.Json
 
         private const string VALUE_PROPERTY_NAME = "Value";
 
+        /// <summary>
+        /// Deserializes a JSON object into the metadata property subtype indicated by its type.
+        /// </summary>
+        /// <param name="reader">The JSON reader positioned at the property object.</param>
+        /// <param name="typeToConvert">The requested target type.</param>
+        /// <param name="options">The serializer options to use.</param>
+        /// <returns>The deserialized metadata property.</returns>
         public override MetaProperty? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             if (reader.TokenType != JsonTokenType.StartObject)
@@ -63,9 +75,14 @@ namespace Px.Utils.Serializers.Json
                 default:
                     throw new NotSupportedException($"MetaProperty of type {type} is not supported.");
             }
-
         }
 
+        /// <summary>
+        /// Serializes a metadata property with its type and value.
+        /// </summary>
+        /// <param name="writer">The JSON writer to write to.</param>
+        /// <param name="value">The metadata property to serialize.</param>
+        /// <param name="options">The serializer options to use.</param>
         public override void Write(Utf8JsonWriter writer, MetaProperty value, JsonSerializerOptions options)
         {
             writer.WriteStartObject();

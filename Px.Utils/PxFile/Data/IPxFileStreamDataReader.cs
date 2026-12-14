@@ -3,6 +3,9 @@ using Px.Utils.Models.Metadata;
 
 namespace Px.Utils.PxFile.Data
 {
+    /// <summary>
+    /// Reads selected data values from a PX file stream into caller-provided buffers.
+    /// </summary>
     public interface IPxFileStreamDataReader
     {
         /// <summary>

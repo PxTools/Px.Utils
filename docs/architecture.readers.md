@@ -58,3 +58,5 @@ All implement `IBinaryValueCodec` (static abstract `ByteCount`):
 `DoubleCodec`, `FloatCodec`, `Int16Codec`, `Int24Codec`, `Int32Codec`, `UInt16Codec`, `UInt24Codec`, `UInt32Codec`
 
 Pattern: static interface members (`static abstract`) for zero-allocation encode/decode on spans.
+
+`SentinelValueMapping` shares the seven sentinel offsets across codecs; each codec retains its own sentinel range, numeric conversions, and byte encoding. Bulk read loops remain codec-specific to keep direct static decode calls in the hot path.

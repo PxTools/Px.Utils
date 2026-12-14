@@ -9,7 +9,14 @@ namespace Px.Utils.Validation.ContentValidation
     /// <param name="dataRowAmount">Expected data column length/amount of data rows.</param>
     public sealed class ContentValidationResult(ValidationFeedback feedbackItems, int dataRowLength, int dataRowAmount) : ValidationResult(feedbackItems)
     {
+        /// <summary>
+        /// Gets the expected number of data values in each row.
+        /// </summary>
         public int DataRowLength { get; } = dataRowLength;
+
+        /// <summary>
+        /// Gets the expected number of data rows.
+        /// </summary>
         public int DataRowAmount { get; } = dataRowAmount;
     }
 }

@@ -13,6 +13,7 @@ namespace Px.Utils.BinaryData.ValueConverters
     /// </remarks>
     public interface IBinaryValueCodec
     {
+        /// <summary>The number of bytes occupied by one encoded value.</summary>
         public static abstract int ByteCount { get; }
 
         /// <summary>

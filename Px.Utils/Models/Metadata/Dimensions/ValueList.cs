@@ -16,6 +16,9 @@ namespace Px.Utils.Models.Metadata.Dimensions
     [JsonConverter(typeof(ValueListConverter))]
     public class ValueList : IReadOnlyList<IReadOnlyDimensionValue>
     {
+        /// <summary>
+        /// Gets the mutable backing collection of dimension values.
+        /// </summary>
         protected List<DimensionValue> Values { get; }
 
         /// <summary>

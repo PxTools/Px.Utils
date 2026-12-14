@@ -7,6 +7,9 @@ namespace Px.Utils.Models.Metadata
     /// </summary>
     public interface IMatrixMap
     {
+        /// <summary>
+        /// Gets the ordered dimension maps that define the matrix shape.
+        /// </summary>
         [JsonIgnore]
         IReadOnlyList<IDimensionMap> DimensionMaps { get; }
     }

@@ -170,6 +170,17 @@ namespace Px.Utils.UnitTests.BinaryData.ValueConverters
         }
 
         [TestMethod]
+        public void CreateBestCodecValueAdjacentToFloatValueReturnsDouble()
+        {
+            BinaryValueCodecSelector selector = new();
+            DoubleDataValue[] values = [new(Math.BitIncrement(1.5), DataValueType.Exists)];
+
+            selector.Process(values);
+
+            Assert.AreEqual(BinaryValueCodecType.DoubleCodec, selector.GetCodecType());
+        }
+
+        [TestMethod]
         public void ProcessTinyNonIntegerIsConsideredInteger()
         {
             BinaryValueCodecSelector selector = new();

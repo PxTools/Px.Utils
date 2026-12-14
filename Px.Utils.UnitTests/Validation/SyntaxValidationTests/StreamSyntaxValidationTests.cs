@@ -19,6 +19,8 @@ namespace Px.Utils.UnitTests.SyntaxValidationTests
         private MethodInfo? structuredValidationMethod;
         private MethodInfo? getValueTypeFromStringMethod;
 
+        public TestContext TestContext { get; set; }
+
         [TestInitialize]
         public void Initialize()
         {
@@ -133,7 +135,9 @@ namespace Px.Utils.UnitTests.SyntaxValidationTests
 
             ValidationFeedbackKey key = new(ValidationFeedbackLevel.Warning, ValidationFeedbackRule.MultipleEntriesOnOneLine);
             Assert.HasCount(limit, result.FeedbackItems[key]);
-            Assert.Contains("Feedback limit of 2 instances", result.FeedbackItems[key][^1].AdditionalInfo);
+            string? additionalInfo = result.FeedbackItems[key][^1].AdditionalInfo;
+            Assert.IsNotNull(additionalInfo);
+            Assert.Contains("Feedback limit of 2 instances", additionalInfo);
         }
 
         [TestMethod]
@@ -150,7 +154,8 @@ namespace Px.Utils.UnitTests.SyntaxValidationTests
             SyntaxValidator asynchronousValidator = new(customValidationFunctions: functions);
 
             SyntaxValidationResult synchronousResult = synchronousValidator.Validate(synchronousStream, "syntax.px", Encoding.UTF8);
-            SyntaxValidationResult asynchronousResult = await asynchronousValidator.ValidateAsync(asynchronousStream, "syntax.px", Encoding.UTF8);
+            SyntaxValidationResult asynchronousResult = await asynchronousValidator.ValidateAsync(
+                asynchronousStream, "syntax.px", Encoding.UTF8, cancellationToken: TestContext.CancellationToken);
 
             ValidationFeedbackKey key = new(ValidationFeedbackLevel.Warning, ValidationFeedbackRule.MultipleEntriesOnOneLine);
             Assert.HasCount(100, synchronousResult.FeedbackItems[key]);

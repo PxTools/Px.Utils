@@ -17,6 +17,8 @@
 
 `PxFileValidator` orchestrates: `SyntaxValidator` → `ContentValidator` → `DataValidator` → custom validators.
 
+The synchronous and asynchronous paths share content validation and data-validator preparation, while retaining separate I/O and custom-validator dispatch.
+
 ```
 Validate(stream, filename, encoding?, fileSystem?)
 ValidateAsync(stream, filename, encoding?, fileSystem?, cancellationToken)
@@ -68,6 +70,8 @@ File: `Validation/DatabaseValidation/DatabaseValidator.cs`
 - `ValidationFeedbackKey` — (`ValidationFeedbackLevel`, `ValidationFeedbackRule`)
 - `ValidationFeedbackLevel` — `Warning` | `Error`
 - `ValidationFeedbackRule` — enum with 59 rule codes (see `Validation/Enums.cs`)
+
+`ValidationFeedback.Add` and `AddRange` synchronize with each other using a private lock. Direct dictionary operations and access to the mutable value lists do not participate in that lock; callers must avoid concurrent list access or mutation, and must keep an `AddRange` source stable while it is read.
 
 ## Dependency Graph
 

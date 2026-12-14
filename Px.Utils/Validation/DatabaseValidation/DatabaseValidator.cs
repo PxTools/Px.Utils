@@ -501,18 +501,11 @@ namespace Px.Utils.Validation.DatabaseValidation
     }
 
     /// <summary>
-    /// Represents a file or directory within the database that is subject to validation.
-    /// </summary>
-    /// <param name="path">Path to the file or directory within the database.</param>
-    /// <summary>
     /// Represents a database validation item.
     /// </summary>
     /// <param name="path">The path of the database validation item.</param>
     public class DatabaseValidationItem(string path)
     {
-        /// <summary>
-        /// Gets the path to the file or directory within the database.
-        /// </summary>
         /// <summary>
         /// Gets the path of the file or directory.
         /// </summary>

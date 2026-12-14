@@ -2,6 +2,12 @@
 
 namespace Px.Utils.Validation.SyntaxValidation
 {
+    /// <summary>
+    /// Validates a parsed key-value pair and returns feedback when it violates a syntax rule.
+    /// </summary>
+    /// <param name="validationObject">The parsed key-value pair to validate.</param>
+    /// <param name="conf">The PX syntax configuration.</param>
+    /// <returns>Feedback for a detected issue, or <see langword="null"/> when the pair passes.</returns>
     public delegate KeyValuePair<ValidationFeedbackKey, ValidationFeedbackValue>? KeyValuePairValidationFunction(ValidationKeyValuePair validationObject, PxFileConfiguration conf);
 
     /// <summary>
@@ -9,6 +15,9 @@ namespace Px.Utils.Validation.SyntaxValidation
     /// </summary>
     public partial class SyntaxValidationFunctions
     {
+        /// <summary>
+        /// Gets the default functions used to validate key-value entries.
+        /// </summary>
         public List<KeyValuePairValidationFunction> DefaultKeyValueValidationFunctions { get; } =
         [
             MoreThanOneLanguageParameter,
