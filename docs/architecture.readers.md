@@ -34,6 +34,22 @@ Depends on: `PxFileConfiguration`.
 
 When constructed at stream position `0`, `PxFileStreamDataReader` uses an internal trusted-input locator to find the first non-whitespace value following the top-level `DATA=` entry. This path retains quote-aware top-level matching but assumes that the PX syntax was validated before reading. The overload that accepts `dataStart` requires that value's absolute raw byte offset and avoids a metadata rescan; use a validated `SyntaxValidationResult.DataStartStreamPosition` when one is available.
 
+The reader is forward-only and never seeks backwards to find data. Its pipeline is shared by the sync and async methods:
+
+- `PxDataSectionInput` (`PxFile/Data/PxDataSectionInput.cs`, internal) owns the stream buffer and cursor, resolves the data start lazily on the first read, and restores unread bytes to seekable streams after a selection. It uses the shared `StreamUtilities` search state machine (`StreamUtilities.TryFindDataStartPosition`); bytes read past the start stay buffered for parsing.
+- `DataSectionParser<T, TParser>` (`PxFile/Data/DataSectionParser.cs`, internal) is a resumable span parser. It consumes arbitrary byte chunks, carries split values between chunks and writes the selected values to a `Span<T>`. Value conversion goes through struct `IDataValueParser<T>` implementations that wrap `DataValueParsers`, so the call inlines into the hot loop.
+- `PxFileStreamDataReader` coordinates map validation, parser state, and sync/async reads; stream buffering and data-start handling stay in `PxDataSectionInput`.
+- The async methods await `Stream.ReadAsync` for I/O and parse each chunk synchronously. They don't use `Task.Factory.StartNew`. A pre-cancelled or cancelled token results in `TaskCanceledException`. Stream-level `OperationCanceledException` is normalized when the supplied token is cancelled; the original exception is retained as the inner exception and the supplied token is preserved.
+
+Stream handling:
+
+- **Non-seekable streams:** supported. With the `dataStart` overload, the stream must be at its origin, and the reader discards `dataStart` bytes before parsing. Bytes read past the last requested value stay buffered in the reader, so continue with the same instance.
+- **Seekable streams:** after each read, the reader returns unparsed bytes to the stream. The position then lies directly after the value separator that follows the last requested value.
+
+Each read validates that the buffer can hold the requested values from `offset`. It throws `ArgumentException` when fewer values than requested exist in the data section.
+The reader checks for a pending configured `DATA` entry separator before refilling the buffer, so it does not need to read to stream EOF after the data ends. Value parsing assumes validated input.
+When locating data from a stream origin, seekable or not, an initial UTF-8 BOM is recognized incrementally by the `DATA=` start search itself, including when its bytes are split across short reads.
+
 ### Helpers
 
 | File | Purpose |

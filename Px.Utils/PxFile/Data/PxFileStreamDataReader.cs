@@ -7,34 +7,44 @@ namespace Px.Utils.PxFile.Data
     /// <summary>
     /// Used to read the data section of a PX file from a stream.
     /// Stores the reader position to allow reading the data section in parts.
+    /// Supports both seekable and forward-only (non-seekable) streams. The asynchronous methods use
+    /// <see cref="Stream.ReadAsync(Memory{byte}, CancellationToken)"/> and do not block a thread while waiting for I/O.
     /// </summary>
+    /// <remarks>
+    /// On a seekable stream, the stream position is left directly after the value separator that follows the last read value.
+    /// Reuse this reader to continue with the same maps; a new reader starts indexing from the first value in its stream position.
+    /// On a non-seekable stream, the reader may buffer bytes beyond the last read value. Continue reading with the same reader instance.
+    /// </remarks>
     public sealed class PxFileStreamDataReader : IPxFileStreamDataReader, IDisposable
     {
-        private readonly Stream _stream;
+        private readonly PxDataSectionInput _input;
         private bool _disposed; // default false
         private readonly PxFileConfiguration _conf;
-        private long readIndex;
-        private readonly int _readBufferSize;
-        private readonly char _valueSeparator = ' ';
-        private const int validCharactersMinIndex = 0x21;
+        private long _readIndex;
+        private bool _dataSectionEnded;
 
         #region Constructors
 
         /// <summary>
         /// Default constructor.
+        /// If the stream is not seekable or its position is 0, the start of the data section is searched from the current position forward
+        /// before the first read. A seekable stream at a non-zero position is assumed to be positioned at the first data value.
         /// </summary>
         /// <param name="stream">Px file stream</param>
         /// <param name="conf">Px file syntax configuration</param>
         /// <param name="readBufferSize">The size of the buffer used for reading from the stream.</param>
         public PxFileStreamDataReader(Stream stream, PxFileConfiguration? conf = null, int readBufferSize = 4096)
         {
-            _stream = stream;
-            _readBufferSize = readBufferSize;
+            ArgumentNullException.ThrowIfNull(stream);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(readBufferSize);
             _conf = conf ?? PxFileConfiguration.Default;
+            _input = new PxDataSectionInput(stream, _conf, readBufferSize);
         }
 
         /// <summary>
         /// Constructor that allows specifying the position of the data section in the file.
+        /// A seekable stream is positioned to <paramref name="dataStart"/> immediately.
+        /// A non-seekable stream must be at its origin; <paramref name="dataStart"/> bytes are skipped before the first read.
         /// </summary>
         /// <param name="stream">Px file stream</param>
         /// <param name="dataStart">Absolute raw byte offset of the first non-whitespace data value after DATA=.</param>
@@ -42,10 +52,11 @@ namespace Px.Utils.PxFile.Data
         /// <param name="readBufferSize">The size of the buffer used for reading from the stream.</param>
         public PxFileStreamDataReader(Stream stream, long dataStart, PxFileConfiguration? conf = null, int readBufferSize = 4096)
         {
-            _stream = stream;
-            _stream.Position = dataStart;
-            _readBufferSize = readBufferSize;
+            ArgumentNullException.ThrowIfNull(stream);
+            ArgumentOutOfRangeException.ThrowIfNegative(dataStart);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(readBufferSize);
             _conf = conf ?? PxFileConfiguration.Default;
+            _input = new PxDataSectionInput(stream, _conf, readBufferSize, dataStart);
         }
 
         #endregion
@@ -71,16 +82,13 @@ namespace Px.Utils.PxFile.Data
         /// [5] "....."
         /// [6] "......"
         /// </param>
-        /// <exception cref="ArgumentException">Thrown when the target map is not a submap of the complete map.</exception>"
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
+        /// or the requested values are outside the data section.
+        /// </exception>
         public void ReadUnsafeDoubles(double[] buffer, int offset, IMatrixMap target, IMatrixMap complete, double[] missingValueEncodings)
         {
-            SetReaderPositionIfZero();
-            ReadItemsFromStreamByCoordinate(buffer, offset, target, complete, Parser);
-
-            double Parser(char[] parseBuffer, int len)
-            {
-                return DataValueParsers.FastParseUnsafeDoubleDangerous(parseBuffer, len, missingValueEncodings);
-            }
+            ReadItems(buffer, offset, target, complete, new UnsafeDoubleParser(missingValueEncodings));
         }
 
         /// <summary>
@@ -92,11 +100,13 @@ namespace Px.Utils.PxFile.Data
         /// <param name="offset">The starting index in the buffer to begin storing the read values.</param>
         /// <param name="target">Map defining the data to be read. Must be a submap of the <paramref name="complete"/> map.</param>
         /// <param name="complete">Map defining the complete data set.</param>
-        /// <exception cref="ArgumentException">Thrown when the target map is not a submap of the complete map.</exception>""
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
+        /// or the requested values are outside the data section.
+        /// </exception>
         public void ReadDoubleDataValues(DoubleDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete)
         {
-            SetReaderPositionIfZero();
-            ReadItemsFromStreamByCoordinate(buffer, offset, target, complete, DataValueParsers.FastParseDoubleDataValueDangerous);
+            ReadItems(buffer, offset, target, complete, new DoubleDataValueParser());
         }
 
         /// <summary>
@@ -108,11 +118,13 @@ namespace Px.Utils.PxFile.Data
         /// <param name="offset">The starting index in the buffer to begin storing the read values.</param>
         /// <param name="target">Map defining the data to be read. Must be a submap of the <paramref name="complete"/> map.</param>
         /// <param name="complete">Map defining the complete data set.</param>
-        /// <exception cref="ArgumentException">Thrown when the target map is not a submap of the complete map.</exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
+        /// or the requested values are outside the data section.
+        /// </exception>
         public void ReadDecimalDataValues(DecimalDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete)
         {
-            SetReaderPositionIfZero();
-            ReadItemsFromStreamByCoordinate(buffer, offset, target, complete, DataValueParsers.FastParseDecimalDataValueDangerous);
+            ReadItems(buffer, offset, target, complete, new DecimalDataValueParser());
         }
 
         #endregion
@@ -138,17 +150,13 @@ namespace Px.Utils.PxFile.Data
         /// [5] "....."
         /// [6] "......"
         /// </param>
-        /// <exception cref="ArgumentException">Thrown when the target map is not a submap of the complete map.</exception>"
-        public async Task ReadUnsafeDoublesAsync(double[] buffer, int offset, IMatrixMap target, IMatrixMap complete, double[] missingValueEncodings)
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
+        /// or the requested values are outside the data section.
+        /// </exception>
+        public Task ReadUnsafeDoublesAsync(double[] buffer, int offset, IMatrixMap target, IMatrixMap complete, double[] missingValueEncodings)
         {
-            await SetReaderPositionIfZeroAsync();
-            await Task.Factory.StartNew(() =>
-                ReadItemsFromStreamByCoordinate(buffer, offset, target, complete, Parser));
-
-            double Parser(char[] parseBuffer, int len)
-            {
-                return DataValueParsers.FastParseUnsafeDoubleDangerous(parseBuffer, len, missingValueEncodings);
-            }
+            return ReadItemsAsync(buffer, offset, target, complete, new UnsafeDoubleParser(missingValueEncodings), CancellationToken.None);
         }
 
         /// <summary>
@@ -172,17 +180,14 @@ namespace Px.Utils.PxFile.Data
         /// [6] "......"
         /// </param>
         /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
-        /// <exception cref="ArgumentException">Thrown when the target map is not a submap of the complete map.</exception>"
-        public async Task ReadUnsafeDoublesAsync(double[] buffer, int offset, IMatrixMap target, IMatrixMap complete, double[] missingValueEncodings, CancellationToken cancellationToken)
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
+        /// or the requested values are outside the data section.
+        /// </exception>
+        /// <exception cref="TaskCanceledException">Thrown when the operation is cancelled. The reader state is undefined afterwards.</exception>
+        public Task ReadUnsafeDoublesAsync(double[] buffer, int offset, IMatrixMap target, IMatrixMap complete, double[] missingValueEncodings, CancellationToken cancellationToken)
         {
-            await SetReaderPositionIfZeroAsync(cancellationToken);
-            await Task.Factory.StartNew(() =>
-                ReadItemsFromStreamByCoordinate(buffer, offset, target, complete, Parser, cancellationToken), cancellationToken);
-
-            double Parser(char[] parseBuffer, int len)
-            {
-                return DataValueParsers.FastParseUnsafeDoubleDangerous(parseBuffer, len, missingValueEncodings);
-            }
+            return ReadItemsAsync(buffer, offset, target, complete, new UnsafeDoubleParser(missingValueEncodings), cancellationToken);
         }
 
         /// <summary>
@@ -194,12 +199,13 @@ namespace Px.Utils.PxFile.Data
         /// <param name="offset">The starting index in the buffer to begin storing the read values.</param>
         /// <param name="target">Map defining the data to be read. Must be a submap of the <paramref name="complete"/> map.</param>
         /// <param name="complete">Map defining the complete data set.</param>
-        /// <exception cref="ArgumentException">Thrown when the target map is not a submap of the complete map.</exception>""
-        public async Task ReadDoubleDataValuesAsync(DoubleDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete)
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
+        /// or the requested values are outside the data section.
+        /// </exception>
+        public Task ReadDoubleDataValuesAsync(DoubleDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete)
         {
-            await SetReaderPositionIfZeroAsync();
-            await Task.Factory.StartNew(() =>
-                ReadItemsFromStreamByCoordinate(buffer, offset, target, complete, DataValueParsers.FastParseDoubleDataValueDangerous));
+            return ReadItemsAsync(buffer, offset, target, complete, new DoubleDataValueParser(), CancellationToken.None);
         }
 
         /// <summary>
@@ -213,12 +219,14 @@ namespace Px.Utils.PxFile.Data
         /// <param name="target">Map defining the data to be read. Must be a submap of the <paramref name="complete"/> map.</param>
         /// <param name="complete">Map defining the complete data set.</param>
         /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
-        /// <exception cref="ArgumentException">Thrown when the target map is not a submap of the complete map.</exception>
-        public async Task ReadDoubleDataValuesAsync(DoubleDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete, CancellationToken cancellationToken)
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
+        /// or the requested values are outside the data section.
+        /// </exception>
+        /// <exception cref="TaskCanceledException">Thrown when the operation is cancelled. The reader state is undefined afterwards.</exception>
+        public Task ReadDoubleDataValuesAsync(DoubleDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete, CancellationToken cancellationToken)
         {
-            await SetReaderPositionIfZeroAsync(cancellationToken);
-            await Task.Factory.StartNew(() =>
-                ReadItemsFromStreamByCoordinate(buffer, offset, target, complete, DataValueParsers.FastParseDoubleDataValueDangerous, cancellationToken), cancellationToken);
+            return ReadItemsAsync(buffer, offset, target, complete, new DoubleDataValueParser(), cancellationToken);
         }
 
         /// <summary>
@@ -230,12 +238,13 @@ namespace Px.Utils.PxFile.Data
         /// <param name="offset">The starting index in the buffer to begin storing the read values.</param>
         /// <param name="target">Map defining the data to be read. Must be a submap of the <paramref name="complete"/> map.</param>
         /// <param name="complete">Map defining the complete data set.</param>
-        /// <exception cref="ArgumentException">Thrown when the target map is not a submap of the complete map.</exception>
-        public async Task ReadDecimalDataValuesAsync(DecimalDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete)
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
+        /// or the requested values are outside the data section.
+        /// </exception>
+        public Task ReadDecimalDataValuesAsync(DecimalDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete)
         {
-            await SetReaderPositionIfZeroAsync();
-            await Task.Factory.StartNew(() =>
-                ReadItemsFromStreamByCoordinate(buffer, offset, target, complete, DataValueParsers.FastParseDecimalDataValueDangerous));
+            return ReadItemsAsync(buffer, offset, target, complete, new DecimalDataValueParser(), CancellationToken.None);
         }
 
         /// <summary>
@@ -249,11 +258,14 @@ namespace Px.Utils.PxFile.Data
         /// <param name="target">Map defining the data to be read. Must be a submap of the <paramref name="complete"/> map.</param>
         /// <param name="complete">Map defining the complete data set.</param>
         /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
-        public async Task ReadDecimalDataValuesAsync(DecimalDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete, CancellationToken cancellationToken)
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
+        /// or the requested values are outside the data section.
+        /// </exception>
+        /// <exception cref="TaskCanceledException">Thrown when the operation is cancelled. The reader state is undefined afterwards.</exception>
+        public Task ReadDecimalDataValuesAsync(DecimalDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete, CancellationToken cancellationToken)
         {
-            await SetReaderPositionIfZeroAsync(cancellationToken);
-            await Task.Factory.StartNew(() =>
-                ReadItemsFromStreamByCoordinate(buffer, offset, target, complete, DataValueParsers.FastParseDecimalDataValueDangerous, cancellationToken), cancellationToken);
+            return ReadItemsAsync(buffer, offset, target, complete, new DecimalDataValueParser(), cancellationToken);
         }
 
         #endregion
@@ -265,85 +277,110 @@ namespace Px.Utils.PxFile.Data
         {
             if(!_disposed)
             {
-                _stream.Dispose();
+                _input.Dispose();
                 _disposed = true;
             }
         }
 
         #region Private methods
 
-        private void SetReaderPositionIfZero()
+        private void ReadItems<T, TParser>(T[] buffer, int offset, IMatrixMap target, IMatrixMap complete, TParser valueParser)
+            where TParser : struct, IDataValueParser<T>
         {
-            if (_stream.Position != 0) return;
-            long start = StreamUtilities.FindDataStartPosition(_stream, _conf, _readBufferSize);
-            if (start == -1)
+            DataSectionParser<T, TParser> parser = CreateParser<T, TParser>(buffer, offset, target, complete, valueParser);
+            ThrowIfDataSectionEnded();
+            _input.EnsureDataStart();
+
+            int written = 0;
+            while (!parser.IsFinished)
             {
-                throw new ArgumentException($"Could not find the first data value after '{_conf.Tokens.KeyWords.Data}='");
-            }
-            _stream.Position = start;
-        }
-
-        private async Task SetReaderPositionIfZeroAsync(CancellationToken? cancellationToken = null)
-        {
-            if (_stream.Position != 0) return;
-            long start = await StreamUtilities.FindDataStartPositionAsync(_stream, _conf, _readBufferSize, cancellationToken ?? CancellationToken.None);
-            if (start == -1)
-            {
-                throw new ArgumentException($"Could not find the first data value after '{_conf.Tokens.KeyWords.Data}='");
-            }
-            _stream.Position = start;
-        }
-
-        private void ReadItemsFromStreamByCoordinate<T>(T[] buffer, int offset, IMatrixMap target, IMatrixMap complete, Func<char[], int, T> readItem, CancellationToken? token = null)
-        {
-            if(!target.IsSubmapOf(complete)) throw new ArgumentException($"The {nameof(target)} map is not a submap of the {nameof(complete)} map.");
-            DataIndexer indexer = new(complete, target);
-
-            int startingIndex = offset;
-
-            byte[] internalBuffer = new byte[_readBufferSize];
-            char[] valueBuffer = new char[30]; // separate buffer is needed because a value can be split between two reads
-            int valueBufferIndex = 0;
-
-            long read;
-
-            do
-            {
-                token?.ThrowIfCancellationRequested();
-                read = _stream.Read(internalBuffer, 0, _readBufferSize);
-                for (int i = 0; i < read; i++) // Hot loop, mind the performance!
+                if (!_input.HasBufferedData && (parser.IsAtEntryTerminator || !_input.FillBuffer()))
                 {
-                    char c = (char)internalBuffer[i];
-                    if (c > validCharactersMinIndex)
-                    {
-                        valueBuffer[valueBufferIndex++] = c;
-                    }
-                    else if (c == _valueSeparator)
-                    {
-                        if(readIndex++ == indexer.CurrentIndex)
-                        {
-                            if(!indexer.Next())
-                            {
-                                _stream.Position = _stream.Position - read + i + 1;
-                                read = 0; // kills the do-while loop
-                                break;
-                            }
-                            buffer[offset++] = readItem(valueBuffer, valueBufferIndex);
-                        }
-                        valueBufferIndex = 0;
-                    }
+                    _dataSectionEnded = true;
+                    written += parser.Complete(buffer.AsSpan(offset + written));
+                    break;
                 }
+                written += ParseBuffered(parser, buffer.AsSpan(offset + written, parser.DataLength - written));
             }
-            while (read > 0);
 
-            // Read the last value that may contain a section separator
-            if (valueBuffer[valueBufferIndex - 1] == _conf.Symbols.EntrySeparator) valueBufferIndex--; // Remove the section separator
-            buffer[offset++] = readItem(valueBuffer, valueBufferIndex);
+            CompleteRead(parser, written);
+        }
 
-            if (offset < startingIndex + indexer.DataLength - 1)
+        private async Task ReadItemsAsync<T, TParser>(T[] buffer, int offset, IMatrixMap target, IMatrixMap complete, TParser valueParser, CancellationToken cancellationToken)
+            where TParser : struct, IDataValueParser<T>
+        {
+            PxDataSectionInput.ThrowIfCancellationRequested(cancellationToken);
+            DataSectionParser<T, TParser> parser = CreateParser<T, TParser>(buffer, offset, target, complete, valueParser);
+            ThrowIfDataSectionEnded();
+            try
             {
-                throw new ArgumentException("Some of the requested values were outside the data section.");
+                await _input.EnsureDataStartAsync(cancellationToken).ConfigureAwait(false);
+
+                int written = 0;
+                while (!parser.IsFinished)
+                {
+                    if (!_input.HasBufferedData)
+                    {
+                        PxDataSectionInput.ThrowIfCancellationRequested(cancellationToken);
+                        if (parser.IsAtEntryTerminator || !await _input.FillBufferAsync(cancellationToken).ConfigureAwait(false))
+                        {
+                            _dataSectionEnded = true;
+                            written += parser.Complete(buffer.AsSpan(offset + written));
+                            break;
+                        }
+                    }
+                    written += ParseBuffered(parser, buffer.AsSpan(offset + written, parser.DataLength - written));
+                }
+
+                CompleteRead(parser, written);
             }
+            catch (OperationCanceledException exception) when (exception is not TaskCanceledException && cancellationToken.IsCancellationRequested)
+            {
+                throw new TaskCanceledException(exception.Message, exception, cancellationToken);
+            }
+        }
+
+        private DataSectionParser<T, TParser> CreateParser<T, TParser>(T[] buffer, int offset, IMatrixMap target, IMatrixMap complete, TParser valueParser)
+            where TParser : struct, IDataValueParser<T>
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            ArgumentNullException.ThrowIfNull(buffer);
+            if (!target.IsSubmapOf(complete)) throw new ArgumentException($"The {nameof(target)} map is not a submap of the {nameof(complete)} map.");
+
+            DataSectionParser<T, TParser> parser = new(complete, target, valueParser, _readIndex, _conf.Symbols.EntrySeparator);
+            if (offset < 0 || offset > buffer.Length || buffer.Length - offset < parser.DataLength)
+            {
+                throw new ArgumentException($"The {nameof(buffer)} cannot hold {parser.DataLength} values starting from index {offset}.", nameof(buffer));
+            }
+            return parser;
+        }
+
+        private int ParseBuffered<T, TParser>(DataSectionParser<T, TParser> parser, Span<T> output)
+            where TParser : struct, IDataValueParser<T>
+        {
+            int consumed = parser.Parse(_input.BufferedBytes, output, out int produced);
+            _input.Consume(consumed);
+            return produced;
+        }
+
+        private void CompleteRead<T, TParser>(DataSectionParser<T, TParser> parser, int written)
+            where TParser : struct, IDataValueParser<T>
+        {
+            _readIndex = parser.ReadIndex;
+            _dataSectionEnded |= parser.HasReachedEntryTerminator || parser.ReadIndex >= parser.CompleteDataLength;
+            _input.ReturnUnreadBytesToSeekableStream();
+
+            if (written < parser.DataLength) throw OutsideDataSection();
+        }
+
+        private void ThrowIfDataSectionEnded()
+        {
+            if (_dataSectionEnded) throw OutsideDataSection();
+        }
+
+        private static ArgumentException OutsideDataSection()
+        {
+            return new ArgumentException("Some of the requested values were outside the data section.");
         }
 
         #endregion

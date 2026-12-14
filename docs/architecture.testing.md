@@ -33,6 +33,7 @@ Framework: MSTest + Moq. Naming: `MethodNameStateUnderTestExpectedBehavior`.
 | `DataReaderTests` | `PxFileTests/DataTests/PxFileStreamDataReaderTests/DataReaderTests.cs` | `PxFileStreamDataReader` |
 | `AsyncDataReaderTests` | `PxFileTests/DataTests/PxFileStreamDataReaderTests/AsyncDataReaderTests.cs` | Async data reading |
 | `MultiPartReadingTests` | `PxFileTests/DataTests/PxFileStreamDataReaderTests/MultiPartReadingTests.cs` | Multi-part reads |
+| `StreamHandlingTests` | `PxFileTests/DataTests/PxFileStreamDataReaderTests/StreamHandlingTests.cs` | Non-seekable and async-only streams, `dataStart` skipping, seekable stream position after reads, buffer capacity validation |
 | `DataIndexerTests` | `PxFileTests/DataTests/DataIndexerTests.cs` | `DataIndexer` |
 | `DataValueParserTests` | `PxFileTests/DataTests/DataValueParserTests.cs` | `DataValueParsers` |
 | `StreamUtilitiesTests` | `PxFileTests/DataTests/StreamUtilitiesTests.cs` | Byte-accurate `DATA=` start offsets with BOM, multibyte metadata, whitespace, buffer splits, and missing data |
