@@ -163,5 +163,10 @@ namespace Px.Utils.Validation
         MissingStubDimensions = 64,
         /// <summary>HEADING dimension definitions are missing.</summary>
         MissingHeadingDimensions = 65,
+        /// <summary>
+        /// A time dimension CODES value, or a default-language VALUES value when a short TIMEVAL range
+        /// has no CODES, has an unexpected format or invalid period for the specified interval.
+        /// </summary>
+        UnexpectedTimeValueCodeFormat = 66,
     }
 }

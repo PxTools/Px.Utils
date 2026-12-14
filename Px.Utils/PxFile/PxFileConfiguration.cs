@@ -136,10 +136,6 @@ namespace Px.Utils.PxFile
                 public string MonthInterval { get; set; } = MONTH_INTERVAL;
                 /// <summary>Gets or sets the token for a weekly interval.</summary>
                 public string WeekInterval { get; set; } = WEEK_INTERVAL;
-                /// <summary>Gets or sets the token for a trimester interval.</summary>
-                public string TrimesterInterval { get; set; } = TRIMESTER_INTERVAL;
-                /// <summary>Gets or sets the token for a daily interval.</summary>
-                public string DayInterval { get; set; } = DAY_INTERVAL;
                 /// <summary>Gets or sets the date and time format token.</summary>
                 public string DateTimeFormatString { get; set; } = DATETIME_FORMAT_STRING;
                 /// <summary>Gets the supported time interval tokens.</summary>
@@ -147,9 +143,7 @@ namespace Px.Utils.PxFile
                     YEAR_INTERVAL, 
                     HALF_YEAR_INTERVAL, 
                     QUARTER_YEAR_INTERVAL, 
-                    MONTH_INTERVAL, WEEK_INTERVAL,
-                    TRIMESTER_INTERVAL, 
-                    DAY_INTERVAL];
+                    MONTH_INTERVAL, WEEK_INTERVAL];
 
                 private TimeValue() { }
 
