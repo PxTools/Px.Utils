@@ -1,3 +1,4 @@
+using Px.Utils.BinaryData.ValueConverters;
 using Px.Utils.Models.Data.DataValue;
 using Px.Utils.Models.Metadata;
 using Px.Utils.Models.Metadata.ExtensionMethods;
@@ -15,7 +16,7 @@ namespace Px.Utils.PxFile.Data
     /// Reuse this reader to continue with the same maps; a new reader starts indexing from the first value in its stream position.
     /// On a non-seekable stream, the reader may buffer bytes beyond the last read value. Continue reading with the same reader instance.
     /// </remarks>
-    public sealed class PxFileStreamDataReader : IPxFileStreamDataReader, IDisposable
+    public sealed class PxFileStreamDataReader : IPxFileStreamDataReader, IPxChunkedDataReader, IPxBinaryDataOutput, IDisposable
     {
         private const int DefaultReadBufferSize = 64 * 1024;
         private const int DefaultChunkSize = 2048;
@@ -278,6 +279,45 @@ namespace Px.Utils.PxFile.Data
         public Task ReadDecimalDataValuesAsync(DecimalDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete, CancellationToken cancellationToken)
         {
             return ReadItemsAsync(buffer, offset, target, complete, new DecimalDataValueParser(), cancellationToken);
+        }
+
+        #endregion
+
+        #region Binary stream output
+
+        /// <summary>Reads selected PX values in file order and writes raw binary values using the supplied codec.</summary>
+        /// <param name="destination">A writable stream distinct from the PX input. It is not flushed or disposed.</param>
+        /// <param name="codec">The caller-selected codec. It must support the selected values.</param>
+        /// <param name="target">The selection to read, in source order.</param>
+        /// <param name="complete">The map describing the complete PX data section.</param>
+        /// <param name="chunkSize">The maximum number of values passed to the codec per write.</param>
+        /// <exception cref="ArgumentException">The destination is not writable or is the input stream, or the selection, chunk size, or data section is invalid.</exception>
+        /// <exception cref="OverflowException">The complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
+        /// <remarks>No header is written. On failure, bytes already written are not rolled back; a codec or output failure leaves the reader state undefined.</remarks>
+        public void ReadBinaryDataValues(Stream destination, IBinaryValueCodec codec, IMatrixMap target, IMatrixMap complete, int chunkSize = DefaultChunkSize)
+        {
+            ArgumentNullException.ThrowIfNull(codec);
+            ValidateBinaryDestination(destination);
+            ReadDoubleDataValuesInChunks(values => codec.Write(values.Span, destination), target, complete, chunkSize);
+        }
+
+        /// <summary>Reads selected PX values and asynchronously writes raw binary values using the supplied codec.</summary>
+        /// <param name="destination">A writable stream distinct from the PX input. It is not flushed or disposed.</param>
+        /// <param name="codec">The caller-selected async codec. It must support the selected values.</param>
+        /// <param name="target">The selection to read, in source order.</param>
+        /// <param name="complete">The map describing the complete PX data section.</param>
+        /// <param name="chunkSize">The maximum number of values passed to the codec per write.</param>
+        /// <param name="cancellationToken">A token that can cancel reading and writing.</param>
+        /// <exception cref="ArgumentException">The destination is not writable or is the input stream, or the selection, chunk size, or data section is invalid.</exception>
+        /// <exception cref="OverflowException">The complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
+        /// <exception cref="TaskCanceledException">The operation was cancelled.</exception>
+        /// <remarks>No header is written. Each write is awaited before parsing resumes. On failure, bytes already
+        /// written are not rolled back; cancellation or a codec or output failure leaves the reader state undefined.</remarks>
+        public Task ReadBinaryDataValuesAsync(Stream destination, IAsyncBinaryValueCodec codec, IMatrixMap target, IMatrixMap complete, int chunkSize = DefaultChunkSize, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(codec);
+            ValidateBinaryDestination(destination);
+            return ReadDoubleDataValuesInChunksAsync((values, token) => codec.WriteAsync(values, destination, token), target, complete, chunkSize, cancellationToken);
         }
 
         #endregion
@@ -624,6 +664,16 @@ namespace Px.Utils.PxFile.Data
             catch (OperationCanceledException exception) when (exception is not TaskCanceledException && cancellationToken.IsCancellationRequested)
             {
                 throw new TaskCanceledException(exception.Message, exception, cancellationToken);
+            }
+        }
+
+        private void ValidateBinaryDestination(Stream destination)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            ArgumentNullException.ThrowIfNull(destination);
+            if (!destination.CanWrite || _input.IsSource(destination))
+            {
+                throw new ArgumentException("The binary destination must be writable and distinct from the PX input stream.", nameof(destination));
             }
         }
 

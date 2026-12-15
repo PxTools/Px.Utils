@@ -1,3 +1,4 @@
+using Px.Utils.BinaryData.ValueConverters;
 using Px.Utils.Models.Data;
 using Px.Utils.Models.Data.DataValue;
 using Px.Utils.Models.Metadata;
@@ -37,10 +38,161 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
         ]);
 
         private static readonly double[] _allValues = [.. Enumerable.Range(0, 20).Select(i => (double)i)];
+        private static readonly double[] _sparseValues = [3, 9, 13, 19];
         private static readonly double[] _missingMarkers = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6];
         private static readonly int[] _defaultChunkLengths = [2048, 2048, 5];
+        private static readonly int[] _binaryWriteLengths = [6, 2];
+        private static readonly byte[] _binaryBytes = [3, 0, 9, 0, 13, 0, 19, 0];
 
         private static byte[] Data => Encoding.UTF8.GetBytes(DataReaderFixtures.MINIMAL_UTF8_20DATAVALUES);
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public async Task ReadBinaryDataValuesWritesSelectedValuesInCodecFormat(bool asynchronous)
+        {
+            using Stream input = asynchronous ? new AsyncOnlyStream(Data) : new MemoryStream(Data);
+            using PxFileStreamDataReader reader = new(input);
+            using MemoryStream output = asynchronous ? new AsyncBinaryDestination() : new MemoryStream();
+            Int16Codec codec = new();
+            CancellationToken token = TestContext.CancellationToken;
+
+            if (asynchronous)
+            {
+                await ((IPxBinaryDataOutput)reader).ReadBinaryDataValuesAsync(output, codec, _sparse, _testMeta, chunkSize: 3, cancellationToken: token);
+            }
+            else
+            {
+                ((IPxBinaryDataOutput)reader).ReadBinaryDataValues(output, codec, _sparse, _testMeta, chunkSize: 3);
+            }
+
+            Assert.IsTrue(output.CanWrite);
+            CollectionAssert.AreEqual(_binaryBytes, output.ToArray());
+            if (output is AsyncBinaryDestination asyncOutput)
+            {
+                CollectionAssert.AreEqual(_binaryWriteLengths, asyncOutput.WriteLengths);
+                Assert.AreEqual(token, asyncOutput.WriteToken);
+            }
+        }
+
+        [TestMethod]
+        public async Task ReadBinaryDataValuesAsyncCancellationDuringPendingWriteThrowsTaskCanceledException()
+        {
+            using CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+            using AsyncOnlyStream input = new(Data);
+            using PxFileStreamDataReader reader = new(input);
+            using PendingCancellationBinaryDestination output = new();
+
+            Task writeTask = ((IPxBinaryDataOutput)reader).ReadBinaryDataValuesAsync(
+                output,
+                new Int16Codec(),
+                _sparse,
+                _testMeta,
+                chunkSize: 3,
+                cancellationToken: cancellation.Token);
+
+            try
+            {
+                await output.WriteStarted.WaitAsync(TestContext.CancellationToken);
+            }
+            finally
+            {
+                await cancellation.CancelAsync();
+            }
+
+            TaskCanceledException exception = await Assert.ThrowsExactlyAsync<TaskCanceledException>(() => writeTask);
+
+            Assert.AreEqual(cancellation.Token, exception.CancellationToken);
+            Assert.AreEqual(cancellation.Token, output.WriteToken);
+            Assert.AreEqual(1, output.WriteCount);
+            Assert.AreEqual(0, output.CompletedWriteCount);
+        }
+
+        [TestMethod]
+        public void ReadBinaryDataValuesRejectsInputAsDestinationBeforeReading()
+        {
+            using MemoryStream input = new(Data);
+            using PxFileStreamDataReader reader = new(input);
+
+            ArgumentException exception = Assert.ThrowsExactly<ArgumentException>(() =>
+                reader.ReadBinaryDataValues(input, new Int16Codec(), _sparse, _testMeta));
+
+            Assert.AreEqual("destination", exception.ParamName);
+            Assert.AreEqual(0L, input.Position);
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public async Task ChunkedReaderInterfaceSupportsSyncAndAsyncReads(bool asynchronous)
+        {
+            using Stream input = asynchronous ? new AsyncOnlyStream(Data) : new MemoryStream(Data);
+            using PxFileStreamDataReader reader = new(input);
+            List<double> values = [];
+            void Consume(ReadOnlyMemory<DoubleDataValue> chunk) =>
+                values.AddRange(chunk.ToArray().Select(value => value.UnsafeValue));
+
+            if (asynchronous)
+            {
+                await ((IPxChunkedDataReader)reader).ReadDoubleDataValuesInChunksAsync(
+                    (chunk, _) =>
+                    {
+                        Consume(chunk);
+                        return ValueTask.CompletedTask;
+                    },
+                    _sparse,
+                    _testMeta,
+                    chunkSize: 3,
+                    cancellationToken: TestContext.CancellationToken);
+            }
+            else
+            {
+                ((IPxChunkedDataReader)reader).ReadDoubleDataValuesInChunks(Consume, _sparse, _testMeta, chunkSize: 3);
+            }
+
+            CollectionAssert.AreEqual(_sparseValues, values);
+        }
+
+        private sealed class AsyncBinaryDestination : MemoryStream
+        {
+            internal List<int> WriteLengths { get; } = [];
+            internal CancellationToken WriteToken { get; private set; }
+
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+            public override void Write(ReadOnlySpan<byte> buffer) => throw new NotSupportedException();
+
+            public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                await Task.Yield();
+                cancellationToken.ThrowIfCancellationRequested();
+                WriteLengths.Add(buffer.Length);
+                WriteToken = cancellationToken;
+                byte[] bytes = buffer.ToArray();
+                base.Write(bytes, 0, bytes.Length);
+            }
+        }
+
+        private sealed class PendingCancellationBinaryDestination : MemoryStream
+        {
+            private readonly TaskCompletionSource _writeStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            internal Task WriteStarted => _writeStarted.Task;
+            internal CancellationToken WriteToken { get; private set; }
+            internal int WriteCount { get; private set; }
+            internal int CompletedWriteCount { get; private set; }
+
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+            public override void Write(ReadOnlySpan<byte> buffer) => throw new NotSupportedException();
+
+            public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                WriteCount++;
+                WriteToken = cancellationToken;
+                _writeStarted.TrySetResult();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                CompletedWriteCount++;
+            }
+        }
 
         [TestMethod]
         [DataRow(false)]

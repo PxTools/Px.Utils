@@ -9,7 +9,7 @@ namespace Px.Utils.BinaryData.ValueConverters
     /// Codec for reading and writing 16-bit unsigned integer values with sentinel-based <see cref="DataValueType"/> mapping.
     /// </summary>
     /// <param name="bufferBytes">The size of the buffer in bytes. Default is 64KB.</param>
-    public sealed class UInt16Codec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IBinaryValueCodec
+    public sealed class UInt16Codec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IAsyncBinaryValueCodec
     {
         /// <summary>
         /// The number of bytes per encoded value for this codec.

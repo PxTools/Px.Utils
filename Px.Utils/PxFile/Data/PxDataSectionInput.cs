@@ -44,6 +44,8 @@ namespace Px.Utils.PxFile.Data
 
         internal bool HasBufferedData => _bufferPos < _bufferLen;
 
+        internal bool IsSource(Stream stream) => ReferenceEquals(_stream, stream);
+
         internal ReadOnlySpan<byte> BufferedBytes => _readBuffer.AsSpan(_bufferPos, _bufferLen - _bufferPos);
 
         internal void Consume(int byteCount)

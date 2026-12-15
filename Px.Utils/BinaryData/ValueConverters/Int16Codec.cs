@@ -8,7 +8,7 @@ namespace Px.Utils.BinaryData.ValueConverters
     /// <summary>
     /// Codec for reading and writing 16-bit signed integer values with sentinel-based <see cref="DataValueType"/> mapping.
     /// </summary>
-    public sealed class Int16Codec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IBinaryValueCodec
+    public sealed class Int16Codec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IAsyncBinaryValueCodec
     {
         /// <summary>
         /// The number of bytes per encoded value for this codec.

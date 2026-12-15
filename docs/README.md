@@ -96,7 +96,7 @@ Large selections can be read without allocating a buffer for the whole selection
 - The async variants await the callback before parsing further, so a slow consumer applies backpressure to the input stream.
 - If the callback throws or the read is cancelled, the exception is propagated, chunks already delivered are not rolled back, and the reader state is undefined afterwards.
 
-These methods are available on the concrete reader, not on `IPxFileStreamDataReader`.
+These methods are exposed through `IPxChunkedDataReader`, which can be mocked independently of `IPxFileStreamDataReader`.
 
 ### Metadata example
 ```csharp
@@ -138,6 +138,17 @@ Behaviour of the reader and builder objects can be changed with ```PxFileConfigu
     conf.Content.PropertyTypeDefinitions["EXAMPLE"] = MetaPropertyType.TextArray;
     MatrixMetadataBuilder builder = new(conf);
 ```
+
+### Writing PX values to a binary stream
+
+Use `ReadBinaryDataValues` or `ReadBinaryDataValuesAsync` on `IPxBinaryDataOutput` to write a selection directly to a separate destination stream. Supply a codec that can represent the selected values; the reader does not choose one. All built-in codecs support asynchronous output.
+
+```csharp
+await reader.ReadBinaryDataValuesAsync(destination, new DoubleCodec(), target, complete,
+    cancellationToken: cancellationToken);
+```
+
+`DoubleCodec` is in `Px.Utils.BinaryData.ValueConverters`. The output contains only encoded values in file order, with no metadata or codec header. The caller owns the destination and is responsible for flushing or closing it. A failed or cancelled read may leave partial output.
 
 ### Binary data reading
 
