@@ -10,7 +10,7 @@ using Px.Utils.UnitTests.Validation.SyntaxValidationTests;
 namespace Px.Utils.UnitTests.SyntaxValidationTests
 {
     [TestClass]
-    public class StreamSyntaxValidationTests
+    public class SyntaxValidatorTests
     {
         private readonly PxFileConfiguration conf = PxFileConfiguration.Default;
         private ValidationFeedback feedback = [];

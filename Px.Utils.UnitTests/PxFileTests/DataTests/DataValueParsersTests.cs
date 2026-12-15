@@ -5,7 +5,7 @@ using Px.Utils.PxFile.Data;
 namespace Px.Utils.UnitTests.PxFileTests.DataTests
 {
     [TestClass]
-    public class DataValueParserTests
+    public class DataValueParsersTests
     {
         #region FastParseDoubleDataValueDangerous
 

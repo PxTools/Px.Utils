@@ -15,7 +15,7 @@ using System.Globalization;
 namespace Px.Utils.UnitTests.Validation.PxFileValidationTests
 {
     [TestClass]
-    public class PxFileValidationTests
+    public class PxFileValidatorTests
     {
         private static string TimeRangeFile(string timeVal, string[] codes, string[]? values = null, bool includeCodes = true)
         {

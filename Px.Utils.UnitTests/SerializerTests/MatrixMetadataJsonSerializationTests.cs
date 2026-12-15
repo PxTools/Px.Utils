@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Px.Utils.UnitTests.SerializerTests
 {
     [TestClass]
-    public class MatrixMetadataConverterSerializeTests
+    public class MatrixMetadataJsonSerializationTests
     {
         private static readonly JsonSerializerOptions IndentedCachedOptions = new()
         {
