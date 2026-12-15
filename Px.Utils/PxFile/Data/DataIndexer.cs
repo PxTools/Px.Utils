@@ -75,27 +75,16 @@ namespace Px.Utils.PxFile.Data
                     throw new ArgumentException($"The target dimension '{targetDimMap.Code}' must contain at least one value.");
                 }
 
-                Dictionary<string, int>? valueIndices = null;
-                if (selectedCount > MaxLinearScanSelectedValues)
-                {
-                    valueIndices = new(dimension.ValueCodes.Count, StringComparer.Ordinal);
-                    for (int valueIndex = 0; valueIndex < dimension.ValueCodes.Count; valueIndex++)
-                    {
-                        valueIndices[dimension.ValueCodes[valueIndex]] = valueIndex;
-                    }
-                }
-
-                int firstCoordinate = FindCoordinate(dimension, valueIndices, targetDimMap, targetDimMap.ValueCodes[0]);
+                int[] coordinates = ResolveCoordinates(dimension, targetDimMap);
 
                 long stride = reverseCumulativeProducts[dimIndex];
-                long firstOffset = firstCoordinate * stride;
+                long firstOffset = coordinates[0] * stride;
                 long previousOffset = firstOffset;
                 CurrentIndex += firstOffset;
                 long[] coordinateDeltas = new long[selectedCount - 1];
                 for (int mapIndex = 1; mapIndex < selectedCount; mapIndex++)
                 {
-                    int coordinate = FindCoordinate(dimension, valueIndices, targetDimMap, targetDimMap.ValueCodes[mapIndex]);
-                    long offset = coordinate * stride;
+                    long offset = coordinates[mapIndex] * stride;
                     coordinateDeltas[mapIndex - 1] = offset - previousOffset;
                     previousOffset = offset;
                 }
@@ -169,21 +158,71 @@ namespace Px.Utils.PxFile.Data
             return cnt;
         }
 
-        // Duplicate source codes resolve to the last match in both paths: the dictionary overwrites
-        // earlier entries and the linear scan searches from the end.
-        private static int FindCoordinate(IDimensionMap source, Dictionary<string, int>? valueIndices, IDimensionMap target, string valueCode)
+        // Returns the source coordinate of each target value code in target order. Duplicate source codes
+        // resolve to the last match in both paths because both scan the source from the end.
+        private static int[] ResolveCoordinates(IDimensionMap source, IDimensionMap target)
         {
-            if (valueIndices is not null)
+            IReadOnlyList<string> targetCodes = target.ValueCodes;
+            int[] coordinates = new int[targetCodes.Count];
+            if (targetCodes.Count <= MaxLinearScanSelectedValues)
             {
-                if (valueIndices.TryGetValue(valueCode, out int coordinate)) return coordinate;
-            }
-            else
-            {
-                IReadOnlyList<string> sourceCodes = source.ValueCodes;
-                for (int i = sourceCodes.Count - 1; i >= 0; i--)
+                for (int i = 0; i < targetCodes.Count; i++)
                 {
-                    if (string.Equals(sourceCodes[i], valueCode, StringComparison.Ordinal)) return i;
+                    coordinates[i] = FindCoordinateLinear(source, target, targetCodes[i]);
                 }
+                return coordinates;
+            }
+
+            // Keyed by the selected codes only, so lookup memory scales with the selection rather than the source.
+            Dictionary<string, int> firstTargetPositions = new(targetCodes.Count, StringComparer.Ordinal);
+            List<int>? repeatedPositions = null;
+            for (int i = 0; i < targetCodes.Count; i++)
+            {
+                if (firstTargetPositions.TryAdd(targetCodes[i], i)) coordinates[i] = -1;
+                else (repeatedPositions ??= []).Add(i);
+            }
+
+            if (!ResolveFromSourceEnd(source.ValueCodes, firstTargetPositions, coordinates))
+            {
+                // Repeated positions are never negative, so this reports the first missing code in target order.
+                int missing = Array.FindIndex(coordinates, coordinate => coordinate < 0);
+                throw MissingValueCode(target, targetCodes[missing]);
+            }
+
+            if (repeatedPositions is not null)
+            {
+                foreach (int position in repeatedPositions)
+                {
+                    coordinates[position] = coordinates[firstTargetPositions[targetCodes[position]]];
+                }
+            }
+
+            return coordinates;
+        }
+
+        // Kept separate from ResolveCoordinates: inlining this loop into the larger method roughly doubled
+        // the per-source-code cost of sparse selections in benchmarks.
+        private static bool ResolveFromSourceEnd(IReadOnlyList<string> sourceCodes, Dictionary<string, int> firstTargetPositions, int[] coordinates)
+        {
+            int unresolved = firstTargetPositions.Count;
+            for (int i = sourceCodes.Count - 1; i >= 0 && unresolved > 0; i--)
+            {
+                if (firstTargetPositions.TryGetValue(sourceCodes[i], out int position) && coordinates[position] < 0)
+                {
+                    coordinates[position] = i;
+                    unresolved--;
+                }
+            }
+
+            return unresolved == 0;
+        }
+
+        private static int FindCoordinateLinear(IDimensionMap source, IDimensionMap target, string valueCode)
+        {
+            IReadOnlyList<string> sourceCodes = source.ValueCodes;
+            for (int i = sourceCodes.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(sourceCodes[i], valueCode, StringComparison.Ordinal)) return i;
             }
 
             throw MissingValueCode(target, valueCode);

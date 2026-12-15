@@ -261,6 +261,47 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests
         }
 
         [TestMethod]
+        public void RepeatedTargetValueCodesResolveInTargetOrderInLargeSelections()
+        {
+            MatrixMap complete = new([new DimensionMap("dim", ["a", "b", "c", "d", "e", "f"])]);
+            MatrixMap target = new([new DimensionMap("dim", ["e", "b", "e", "a", "b", "f"])]);
+            DataIndexer indexer = new(complete, target);
+
+            List<long> indexes = [indexer.CurrentIndex];
+            while (indexer.Next()) indexes.Add(indexer.CurrentIndex);
+
+            CollectionAssert.AreEqual(new long[] { 4, 1, 4, 0, 1, 5 }, indexes);
+        }
+
+        [TestMethod]
+        public void MissingValueCodeInLargeSelectionCausesArgumentException()
+        {
+            MatrixMap complete = new([new DimensionMap("dim", ["a", "b", "c", "d", "e", "f"])]);
+            MatrixMap target = new([new DimensionMap("dim", ["a", "b", "c", "missing", "e"])]);
+
+            ArgumentException ex = Assert.ThrowsExactly<ArgumentException>(() => new DataIndexer(complete, target));
+            StringAssert.Contains(ex.Message, "'missing'");
+        }
+
+        [TestMethod]
+        public void SparseLookupAllocationsDoNotScaleWithSourceDimensionSize()
+        {
+            const int smallSourceSize = 1_024;
+            const int largeSourceSize = 131_072;
+            MatrixMap smallComplete = CreateCompleteMap(smallSourceSize);
+            MatrixMap largeComplete = CreateCompleteMap(largeSourceSize);
+            MatrixMap target = new([new DimensionMap("dim", ["v0", "v1", "v2", "v3", "v4"])]);
+
+            long smallAllocation = MeasureIndexerAllocations(smallComplete, target);
+            long largeAllocation = MeasureIndexerAllocations(largeComplete, target);
+
+            Assert.IsTrue(
+                largeAllocation <= smallAllocation + 16 * 1024,
+                $"Sparse lookup allocations scaled with source size: {smallAllocation:N0} bytes for {smallSourceSize:N0} values, " +
+                $"{largeAllocation:N0} bytes for {largeSourceSize:N0} values.");
+        }
+
+        [TestMethod]
         public void UnknownDimensionCodeCausesArgumentException()
         {
             MatrixMap complete = new([new DimensionMap("source", ["a"])]);
@@ -320,6 +361,22 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests
             ]);
 
             Assert.ThrowsExactly<ArgumentException>(() => new DataIndexer(complete, target));
+        }
+
+        private static MatrixMap CreateCompleteMap(int sourceSize)
+        {
+            List<string> valueCodes = Enumerable.Range(0, sourceSize).Select(i => $"v{i}").ToList();
+            return new MatrixMap([new DimensionMap("dim", valueCodes)]);
+        }
+
+        private static long MeasureIndexerAllocations(MatrixMap complete, MatrixMap target)
+        {
+            const int iterations = 8;
+            for (int i = 0; i < 4; i++) _ = new DataIndexer(complete, target);
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < iterations; i++) _ = new DataIndexer(complete, target);
+            return (GC.GetAllocatedBytesForCurrentThread() - before) / iterations;
         }
     }
 }
