@@ -18,6 +18,7 @@ namespace Px.Utils.PxFile.Data
     public sealed class PxFileStreamDataReader : IPxFileStreamDataReader, IDisposable
     {
         private const int DefaultReadBufferSize = 64 * 1024;
+        private const int DefaultChunkSize = 2048;
 
         private readonly PxDataSectionInput _input;
         private bool _disposed; // default false
@@ -272,6 +273,181 @@ namespace Px.Utils.PxFile.Data
 
         #endregion
 
+        #region Chunked methods
+
+        /// <summary>
+        /// Reads a specified set of data values as <see cref="double"/>s and passes them to <paramref name="consume"/> in chunks.
+        /// The method uses a fast, but potentially unsafe, parser. It is important that the file has been validated before using this method.
+        /// </summary>
+        /// <param name="chunkSize">Maximum number of values per chunk. Must be positive. Defaults to 2048.</param>
+        /// <param name="consume">
+        /// Receives each chunk in file order. Chunks are never empty and only the last chunk can contain fewer than <paramref name="chunkSize"/> values.
+        /// The chunk memory is reused after the callback returns, so copy any values that must be retained.
+        /// Do not call another read method on this reader from the callback.
+        /// </param>
+        /// <param name="target">Map defining the data to be read. Must be a submap of the <paramref name="complete"/> map.</param>
+        /// <param name="complete">Map defining the complete data set.</param>
+        /// <param name="missingValueEncodings">
+        /// An array of <see cref="double"/> values that represent missing data in the PX file, in the same order as in
+        /// <see cref="ReadUnsafeDoubles(double[], int, IMatrixMap, IMatrixMap, double[])"/>.
+        /// </param>
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, any target dimension is empty,
+        /// the complete map exceeds <see cref="int.MaxValue"/> cells, the chunk size is not positive,
+        /// or the requested values are outside the data section. Chunks delivered before the exception are not rolled back.
+        /// </exception>
+        /// <remarks>If <paramref name="consume"/> throws, the exception is propagated and the reader state is undefined afterwards.</remarks>
+        public void ReadUnsafeDoublesInChunks(Action<ReadOnlyMemory<double>> consume, IMatrixMap target, IMatrixMap complete, double[] missingValueEncodings, int chunkSize = DefaultChunkSize)
+        {
+            ReadItemsInChunks(chunkSize, consume, target, complete, new UnsafeDoubleParser(missingValueEncodings));
+        }
+
+        /// <summary>
+        /// Reads a specified set of data values as <see cref="DoubleDataValue"/> instances and passes them to <paramref name="consume"/> in chunks.
+        /// The method uses a fast, but potentially unsafe, parser. It is important that the file has been validated before using this method.
+        /// </summary>
+        /// <param name="chunkSize">Maximum number of values per chunk. Must be positive. Defaults to 2048.</param>
+        /// <param name="consume">
+        /// Receives each chunk in file order. Chunks are never empty and only the last chunk can contain fewer than <paramref name="chunkSize"/> values.
+        /// The chunk memory is reused after the callback returns, so copy any values that must be retained.
+        /// Do not call another read method on this reader from the callback.
+        /// </param>
+        /// <param name="target">Map defining the data to be read. Must be a submap of the <paramref name="complete"/> map.</param>
+        /// <param name="complete">Map defining the complete data set.</param>
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, any target dimension is empty,
+        /// the complete map exceeds <see cref="int.MaxValue"/> cells, the chunk size is not positive,
+        /// or the requested values are outside the data section. Chunks delivered before the exception are not rolled back.
+        /// </exception>
+        /// <remarks>If <paramref name="consume"/> throws, the exception is propagated and the reader state is undefined afterwards.</remarks>
+        public void ReadDoubleDataValuesInChunks(Action<ReadOnlyMemory<DoubleDataValue>> consume, IMatrixMap target, IMatrixMap complete, int chunkSize = DefaultChunkSize)
+        {
+            ReadItemsInChunks(chunkSize, consume, target, complete, new DoubleDataValueParser());
+        }
+
+        /// <summary>
+        /// Reads a specified set of data values as <see cref="DecimalDataValue"/> instances and passes them to <paramref name="consume"/> in chunks.
+        /// The method uses a fast, but potentially unsafe, parser. It is important that the file has been validated before using this method.
+        /// </summary>
+        /// <param name="chunkSize">Maximum number of values per chunk. Must be positive. Defaults to 2048.</param>
+        /// <param name="consume">
+        /// Receives each chunk in file order. Chunks are never empty and only the last chunk can contain fewer than <paramref name="chunkSize"/> values.
+        /// The chunk memory is reused after the callback returns, so copy any values that must be retained.
+        /// Do not call another read method on this reader from the callback.
+        /// </param>
+        /// <param name="target">Map defining the data to be read. Must be a submap of the <paramref name="complete"/> map.</param>
+        /// <param name="complete">Map defining the complete data set.</param>
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, any target dimension is empty,
+        /// the complete map exceeds <see cref="int.MaxValue"/> cells, the chunk size is not positive,
+        /// or the requested values are outside the data section. Chunks delivered before the exception are not rolled back.
+        /// </exception>
+        /// <remarks>If <paramref name="consume"/> throws, the exception is propagated and the reader state is undefined afterwards.</remarks>
+        public void ReadDecimalDataValuesInChunks(Action<ReadOnlyMemory<DecimalDataValue>> consume, IMatrixMap target, IMatrixMap complete, int chunkSize = DefaultChunkSize)
+        {
+            ReadItemsInChunks(chunkSize, consume, target, complete, new DecimalDataValueParser());
+        }
+
+        /// <summary>
+        /// Asynchronously reads a specified set of data values as <see cref="double"/>s and passes them to <paramref name="consume"/> in chunks.
+        /// The next chunk is not parsed until the task returned by <paramref name="consume"/> completes.
+        /// The method uses a fast, but potentially unsafe, parser. It is important that the file has been validated before using this method.
+        /// </summary>
+        /// <param name="chunkSize">Maximum number of values per chunk. Must be positive. Defaults to 2048.</param>
+        /// <param name="consume">
+        /// Receives each chunk in file order. Chunks are never empty and only the last chunk can contain fewer than <paramref name="chunkSize"/> values.
+        /// The chunk memory is reused after the returned task completes, so copy any values that must be retained.
+        /// Do not call another read method on this reader from the callback.
+        /// </param>
+        /// <param name="target">Map defining the data to be read. Must be a submap of the <paramref name="complete"/> map.</param>
+        /// <param name="complete">Map defining the complete data set.</param>
+        /// <param name="missingValueEncodings">
+        /// An array of <see cref="double"/> values that represent missing data in the PX file, in the same order as in
+        /// <see cref="ReadUnsafeDoubles(double[], int, IMatrixMap, IMatrixMap, double[])"/>.
+        /// </param>
+        /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, any target dimension is empty,
+        /// the complete map exceeds <see cref="int.MaxValue"/> cells, the chunk size is not positive,
+        /// or the requested values are outside the data section. Chunks delivered before the exception are not rolled back.
+        /// </exception>
+        /// <exception cref="TaskCanceledException">Thrown when the operation is cancelled. The reader state is undefined afterwards.</exception>
+        /// <remarks>If <paramref name="consume"/> throws, the exception is propagated and the reader state is undefined afterwards.</remarks>
+        public Task ReadUnsafeDoublesInChunksAsync(
+            Func<ReadOnlyMemory<double>, CancellationToken, ValueTask> consume,
+            IMatrixMap target,
+            IMatrixMap complete,
+            double[] missingValueEncodings,
+            int chunkSize = DefaultChunkSize,
+            CancellationToken cancellationToken = default)
+        {
+            return ReadItemsInChunksAsync(chunkSize, consume, target, complete, new UnsafeDoubleParser(missingValueEncodings), cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously reads a specified set of data values as <see cref="DoubleDataValue"/> instances and passes them to <paramref name="consume"/> in chunks.
+        /// The next chunk is not parsed until the task returned by <paramref name="consume"/> completes.
+        /// The method uses a fast, but potentially unsafe, parser. It is important that the file has been validated before using this method.
+        /// </summary>
+        /// <param name="chunkSize">Maximum number of values per chunk. Must be positive. Defaults to 2048.</param>
+        /// <param name="consume">
+        /// Receives each chunk in file order. Chunks are never empty and only the last chunk can contain fewer than <paramref name="chunkSize"/> values.
+        /// The chunk memory is reused after the returned task completes, so copy any values that must be retained.
+        /// Do not call another read method on this reader from the callback.
+        /// </param>
+        /// <param name="target">Map defining the data to be read. Must be a submap of the <paramref name="complete"/> map.</param>
+        /// <param name="complete">Map defining the complete data set.</param>
+        /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, any target dimension is empty,
+        /// the complete map exceeds <see cref="int.MaxValue"/> cells, the chunk size is not positive,
+        /// or the requested values are outside the data section. Chunks delivered before the exception are not rolled back.
+        /// </exception>
+        /// <exception cref="TaskCanceledException">Thrown when the operation is cancelled. The reader state is undefined afterwards.</exception>
+        /// <remarks>If <paramref name="consume"/> throws, the exception is propagated and the reader state is undefined afterwards.</remarks>
+        public Task ReadDoubleDataValuesInChunksAsync(
+            Func<ReadOnlyMemory<DoubleDataValue>, CancellationToken, ValueTask> consume,
+            IMatrixMap target,
+            IMatrixMap complete,
+            int chunkSize = DefaultChunkSize,
+            CancellationToken cancellationToken = default)
+        {
+            return ReadItemsInChunksAsync(chunkSize, consume, target, complete, new DoubleDataValueParser(), cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously reads a specified set of data values as <see cref="DecimalDataValue"/> instances and passes them to <paramref name="consume"/> in chunks.
+        /// The next chunk is not parsed until the task returned by <paramref name="consume"/> completes.
+        /// The method uses a fast, but potentially unsafe, parser. It is important that the file has been validated before using this method.
+        /// </summary>
+        /// <param name="chunkSize">Maximum number of values per chunk. Must be positive. Defaults to 2048.</param>
+        /// <param name="consume">
+        /// Receives each chunk in file order. Chunks are never empty and only the last chunk can contain fewer than <paramref name="chunkSize"/> values.
+        /// The chunk memory is reused after the returned task completes, so copy any values that must be retained.
+        /// Do not call another read method on this reader from the callback.
+        /// </param>
+        /// <param name="target">Map defining the data to be read. Must be a submap of the <paramref name="complete"/> map.</param>
+        /// <param name="complete">Map defining the complete data set.</param>
+        /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
+        /// <exception cref="ArgumentException">
+        /// Thrown when the target map is not a submap of the complete map, any target dimension is empty,
+        /// the complete map exceeds <see cref="int.MaxValue"/> cells, the chunk size is not positive,
+        /// or the requested values are outside the data section. Chunks delivered before the exception are not rolled back.
+        /// </exception>
+        /// <exception cref="TaskCanceledException">Thrown when the operation is cancelled. The reader state is undefined afterwards.</exception>
+        /// <remarks>If <paramref name="consume"/> throws, the exception is propagated and the reader state is undefined afterwards.</remarks>
+        public Task ReadDecimalDataValuesInChunksAsync(
+            Func<ReadOnlyMemory<DecimalDataValue>, CancellationToken, ValueTask> consume,
+            IMatrixMap target,
+            IMatrixMap complete,
+            int chunkSize = DefaultChunkSize,
+            CancellationToken cancellationToken = default)
+        {
+            return ReadItemsInChunksAsync(chunkSize, consume, target, complete, new DecimalDataValueParser(), cancellationToken);
+        }
+
+        #endregion
+
         /// <summary>
         /// Disposes the stream reader.
         /// </summary>
@@ -342,19 +518,143 @@ namespace Px.Utils.PxFile.Data
             }
         }
 
+        private void ReadItemsInChunks<T, TParser>(int chunkSize, Action<ReadOnlyMemory<T>> consume, IMatrixMap target, IMatrixMap complete, TParser valueParser)
+            where TParser : struct, IDataValueParser<T>
+        {
+            DataSectionParser<T, TParser> parser = CreateChunkParser<T, TParser>(chunkSize, consume, target, complete, valueParser);
+            ThrowIfDataSectionEnded();
+            T[] chunkBuffer = CreateChunkBuffer<T>(chunkSize, parser.DataLength);
+            _input.EnsureDataStart();
+
+            int delivered = 0;
+            int filled = 0;
+            while (!parser.IsFinished)
+            {
+                if (!_input.HasBufferedData && (parser.IsAtEntryTerminator || !_input.FillBuffer()))
+                {
+                    _dataSectionEnded = true;
+                    filled += parser.Complete(chunkBuffer.AsSpan(filled));
+                    break;
+                }
+                filled += ParseBuffered(parser, chunkBuffer.AsSpan(filled));
+                if (filled == chunkBuffer.Length)
+                {
+                    consume(chunkBuffer.AsMemory());
+                    delivered += filled;
+                    filled = 0;
+                }
+            }
+
+            if (filled > 0)
+            {
+                consume(chunkBuffer.AsMemory(0, filled));
+                delivered += filled;
+            }
+
+            CompleteRead(parser, delivered);
+        }
+
+        private async Task ReadItemsInChunksAsync<T, TParser>(
+            int chunkSize,
+            Func<ReadOnlyMemory<T>, CancellationToken, ValueTask> consume,
+            IMatrixMap target,
+            IMatrixMap complete,
+            TParser valueParser,
+            CancellationToken cancellationToken)
+            where TParser : struct, IDataValueParser<T>
+        {
+            PxDataSectionInput.ThrowIfCancellationRequested(cancellationToken);
+            DataSectionParser<T, TParser> parser = CreateChunkParser<T, TParser>(chunkSize, consume, target, complete, valueParser);
+            ThrowIfDataSectionEnded();
+            T[] chunkBuffer = CreateChunkBuffer<T>(chunkSize, parser.DataLength);
+            try
+            {
+                await _input.EnsureDataStartAsync(cancellationToken).ConfigureAwait(false);
+
+                int delivered = 0;
+                int filled = 0;
+                while (!parser.IsFinished)
+                {
+                    if (!_input.HasBufferedData)
+                    {
+                        PxDataSectionInput.ThrowIfCancellationRequested(cancellationToken);
+                        if (parser.IsAtEntryTerminator || !await _input.FillBufferAsync(cancellationToken).ConfigureAwait(false))
+                        {
+                            _dataSectionEnded = true;
+                            filled += parser.Complete(chunkBuffer.AsSpan(filled));
+                            break;
+                        }
+                    }
+                    filled += ParseBuffered(parser, chunkBuffer.AsSpan(filled));
+                    if (filled == chunkBuffer.Length)
+                    {
+                        PxDataSectionInput.ThrowIfCancellationRequested(cancellationToken);
+                        await consume(chunkBuffer.AsMemory(), cancellationToken).ConfigureAwait(false);
+                        delivered += filled;
+                        filled = 0;
+                    }
+                }
+
+                if (filled > 0)
+                {
+                    PxDataSectionInput.ThrowIfCancellationRequested(cancellationToken);
+                    await consume(chunkBuffer.AsMemory(0, filled), cancellationToken).ConfigureAwait(false);
+                    delivered += filled;
+                }
+
+                CompleteRead(parser, delivered);
+            }
+            catch (OperationCanceledException exception) when (exception is not TaskCanceledException && cancellationToken.IsCancellationRequested)
+            {
+                throw new TaskCanceledException(exception.Message, exception, cancellationToken);
+            }
+        }
+
         private DataSectionParser<T, TParser> CreateParser<T, TParser>(T[] buffer, int offset, IMatrixMap target, IMatrixMap complete, TParser valueParser)
             where TParser : struct, IDataValueParser<T>
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             ArgumentNullException.ThrowIfNull(buffer);
-            if (!target.IsSubmapOf(complete)) throw new ArgumentException($"The {nameof(target)} map is not a submap of the {nameof(complete)} map.");
-
-            DataSectionParser<T, TParser> parser = new(complete, target, valueParser, _readIndex, _conf.Symbols.EntrySeparator);
+            DataSectionParser<T, TParser> parser = CreateParser<T, TParser>(target, complete, valueParser);
             if (offset < 0 || offset > buffer.Length || buffer.Length - offset < parser.DataLength)
             {
                 throw new ArgumentException($"The {nameof(buffer)} cannot hold {parser.DataLength} values starting from index {offset}.", nameof(buffer));
             }
             return parser;
+        }
+
+        private DataSectionParser<T, TParser> CreateChunkParser<T, TParser>(int chunkSize, Delegate consume, IMatrixMap target, IMatrixMap complete, TParser valueParser)
+            where TParser : struct, IDataValueParser<T>
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            ArgumentNullException.ThrowIfNull(consume);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(chunkSize);
+            if (target.DimensionMaps.Any(dimension => dimension.ValueCodes.Count == 0))
+            {
+                throw new ArgumentException("Target dimensions must contain at least one value.", nameof(target));
+            }
+
+            long completeSize = 1;
+            foreach (IDimensionMap dimension in complete.DimensionMaps)
+            {
+                completeSize *= dimension.ValueCodes.Count;
+                if (completeSize > int.MaxValue)
+                {
+                    throw new ArgumentException($"The complete map cannot exceed {int.MaxValue} cells for chunked reads.", nameof(complete));
+                }
+            }
+
+            return CreateParser<T, TParser>(target, complete, valueParser);
+        }
+
+        // A read never needs more buffer space than the values it selects.
+        private static T[] CreateChunkBuffer<T>(int chunkSize, int dataLength) => new T[Math.Max(1, Math.Min(chunkSize, dataLength))];
+
+        private DataSectionParser<T, TParser> CreateParser<T, TParser>(IMatrixMap target, IMatrixMap complete, TParser valueParser)
+            where TParser : struct, IDataValueParser<T>
+        {
+            if (!target.IsSubmapOf(complete)) throw new ArgumentException($"The {nameof(target)} map is not a submap of the {nameof(complete)} map.");
+            return new(complete, target, valueParser, _readIndex, _conf.Symbols.EntrySeparator);
         }
 
         private int ParseBuffered<T, TParser>(DataSectionParser<T, TParser> parser, Span<T> output)

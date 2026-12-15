@@ -34,6 +34,7 @@ Framework: MSTest + Moq. Naming: `MethodNameStateUnderTestExpectedBehavior`.
 | `AsyncDataReaderTests` | `PxFileTests/DataTests/PxFileStreamDataReaderTests/AsyncDataReaderTests.cs` | Async data reading |
 | `MultiPartReadingTests` | `PxFileTests/DataTests/PxFileStreamDataReaderTests/MultiPartReadingTests.cs` | Multi-part reads |
 | `StreamHandlingTests` | `PxFileTests/DataTests/PxFileStreamDataReaderTests/StreamHandlingTests.cs` | Non-seekable and async-only streams, `dataStart` skipping, seekable stream position after reads, buffer capacity validation |
+| `ChunkedReadTests` | `PxFileTests/DataTests/PxFileStreamDataReaderTests/ChunkedReadTests.cs` | `*InChunks` and `*InChunksAsync` chunk sizes and boundaries, sparse selections, continuation, async backpressure, cancellation, and consumer exceptions |
 | `DataIndexerTests` | `PxFileTests/DataTests/DataIndexerTests.cs` | `DataIndexer` |
 | `DataValueParserTests` | `PxFileTests/DataTests/DataValueParserTests.cs` | `DataValueParsers` |
 | `StreamUtilitiesTests` | `PxFileTests/DataTests/StreamUtilitiesTests.cs` | Byte-accurate `DATA=` start offsets with BOM, multibyte metadata, whitespace, buffer splits, and missing data |
@@ -112,6 +113,6 @@ Supporting: `BenchmarkRunner.cs`, `TestAppConsole.cs`, `InteractiveFlow.cs`, `Te
 
 The .NET 10 console runner validates checked-in database fixtures through the public `Px.Utils` APIs. It returns `0` when every scenario passes, `1` for expectation mismatches, and `2` when setup or execution fails.
 
-It compares structured validation feedback for all checked-in PX files, complete reads for every valid file, representative mapped reads, and public sum, multiplication, division, and relative-subtraction operations. Expected results are committed JSON fixtures under `Px.Utils.IntegrationTest/ExpectedResults`; comparisons require exact value types and use a documented tolerance only for division values.
+It compares structured validation feedback for all checked-in PX files, complete reads for every valid file, representative mapped reads, and public sum, multiplication, division, and relative-subtraction operations. The complete and mapped reads also run through `ReadDoubleDataValuesInChunks` with a small chunk size against the same expectations. Expected results are committed JSON fixtures under `Px.Utils.IntegrationTest/ExpectedResults`; comparisons require exact value types and use a documented tolerance only for division values.
 
 The runner locates copied `test-database` and expectation assets from `AppContext.BaseDirectory`, so it can run independently of the repository working directory. CI runs it after build only for the `10.x` SDK matrix entries on Windows and Linux.

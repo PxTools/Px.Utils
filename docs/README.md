@@ -87,6 +87,17 @@ When the reader is created at stream position `0`, it finds the first non-whites
 
 `StreamUtilities.FindKeywordPosition()` and `FindKeywordPositionAsync()` locate a specified keyword at the start of a top-level PX entry and return that keyword's raw byte offset. Use `FindDataStartPosition` or `FindDataStartPositionAsync` when locating the first data value after `DATA=`. Unlike the DATA-specific helpers, the generic keyword methods search from the stream's current position and leave it advanced after reading.
 
+#### Chunked data reading
+Large selections can be read without allocating a buffer for the whole selection. The `*InChunks` and `*InChunksAsync` methods of `PxFileStreamDataReader` allocate one internal buffer per read, no larger than the selection, and pass each filled chunk to a callback, in file order. The optional `chunkSize` parameter controls the maximum number of values per chunk (not bytes), defaults to 2048, and must be positive. This default keeps the buffer below the large-object-heap threshold for all three supported value types.
+
+- Chunks are never empty, and only the last chunk can be shorter than the chunk buffer.
+- The complete map must not exceed `int.MaxValue` cells, even when the target selects only a few cells.
+- The chunk memory is reused after the callback returns (or its `ValueTask` completes), so copy values that must be retained.
+- The async variants await the callback before parsing further, so a slow consumer applies backpressure to the input stream.
+- If the callback throws or the read is cancelled, the exception is propagated, chunks already delivered are not rolled back, and the reader state is undefined afterwards.
+
+These methods are available on the concrete reader, not on `IPxFileStreamDataReader`.
+
 ### Metadata example
 ```csharp
     // Read meta
@@ -108,6 +119,16 @@ When the reader is created at stream position `0`, it finds the first non-whites
     using Stream fileStream = GetFileStream();
     using PxFileStreamDataReader dataReader = new(fileStream);
     dataReader.ReadDecimalDataValues(output.Data, 0, metaWeUse, completeMap);
+```
+
+### Chunked data reader example
+```csharp
+    using Stream blobStream = await OpenBlobStreamAsync();
+    using PxFileStreamDataReader dataReader = new(blobStream);
+    await dataReader.ReadDoubleDataValuesInChunksAsync(async (chunk, cancellationToken) =>
+    {
+        await ProcessChunkAsync(chunk, cancellationToken);
+    }, metaWeUse, completeMap, cancellationToken: cancellationToken);
 ```
 
 ### Reader/builder configuration
