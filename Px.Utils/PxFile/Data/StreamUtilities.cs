@@ -72,7 +72,7 @@ namespace Px.Utils.PxFile.Data
             try
             {
                 stream.Position = 0;
-                return await FindDataStartPositionImplAsync(stream, conf, bufferSize, cancellationToken);
+                return await FindDataStartPositionImplAsync(stream, conf, bufferSize, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -106,7 +106,7 @@ namespace Px.Utils.PxFile.Data
         
         private static async Task<long> FindKeywordPositionImplAsync(Stream stream, string keyword, PxFileConfiguration conf, int bufferSize, CancellationToken cancellationToken)
         {
-            await SkipUtf8BomAtStreamOriginAsync(stream, cancellationToken);
+            await SkipUtf8BomAtStreamOriginAsync(stream, cancellationToken).ConfigureAwait(false);
             byte[] keywordBytes = Encoding.ASCII.GetBytes(keyword + conf.Symbols.KeywordSeparator);
             byte[] buffer = new byte[bufferSize];
             TopLevelKeywordSearchState state = new(
@@ -115,7 +115,7 @@ namespace Px.Utils.PxFile.Data
                 (byte)conf.Symbols.Key.StringDelimeter);
 
             int bytesRead;
-            while ((bytesRead = await stream.ReadAsync(buffer.AsMemory(), cancellationToken)) > 0)
+            while ((bytesRead = await stream.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
             {
                 long bufferStart = stream.Position - bytesRead;
                 long keywordPosition = FindKeywordPosition(buffer.AsSpan(0, bytesRead), bufferStart, ref state);
@@ -142,16 +142,19 @@ namespace Px.Utils.PxFile.Data
             return -1;
         }
 
-        private static long FindDataStartPositionImpl(Stream stream, PxFileConfiguration conf, int bufferSize)
+        internal static DataStartSearchState CreateDataStartSearchState(PxFileConfiguration conf)
         {
-            SkipUtf8BomAtStreamOrigin(stream);
-            byte[] dataKeywordBytes = Encoding.ASCII.GetBytes(conf.Tokens.KeyWords.Data);
-            byte[] buffer = new byte[bufferSize];
-            DataStartSearchState state = new(
-                dataKeywordBytes,
+            return new(
+                Encoding.ASCII.GetBytes(conf.Tokens.KeyWords.Data),
                 (byte)conf.Symbols.EntrySeparator,
                 (byte)conf.Symbols.KeywordSeparator,
                 (byte)conf.Symbols.Key.StringDelimeter);
+        }
+
+        private static long FindDataStartPositionImpl(Stream stream, PxFileConfiguration conf, int bufferSize)
+        {
+            byte[] buffer = new byte[bufferSize];
+            DataStartSearchState state = CreateDataStartSearchState(conf);
 
             int bytesRead;
             while ((bytesRead = stream.Read(buffer, 0, buffer.Length)) > 0)
@@ -172,17 +175,11 @@ namespace Px.Utils.PxFile.Data
 
         private static async Task<long> FindDataStartPositionImplAsync(Stream stream, PxFileConfiguration conf, int bufferSize, CancellationToken cancellationToken)
         {
-            await SkipUtf8BomAtStreamOriginAsync(stream, cancellationToken);
-            byte[] dataKeywordBytes = Encoding.ASCII.GetBytes(conf.Tokens.KeyWords.Data);
             byte[] buffer = new byte[bufferSize];
-            DataStartSearchState state = new(
-                dataKeywordBytes,
-                (byte)conf.Symbols.EntrySeparator,
-                (byte)conf.Symbols.KeywordSeparator,
-                (byte)conf.Symbols.Key.StringDelimeter);
+            DataStartSearchState state = CreateDataStartSearchState(conf);
 
             int bytesRead;
-            while ((bytesRead = await stream.ReadAsync(buffer.AsMemory(), cancellationToken)) > 0)
+            while ((bytesRead = await stream.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
             {
                 long bufferStart = stream.Position - bytesRead;
                 if (TryFindDataStartPosition(
@@ -198,8 +195,17 @@ namespace Px.Utils.PxFile.Data
             return -1;
         }
 
+        /// <summary>
+        /// Scans a chunk of a PX stream for the first data value after the top-level DATA entry.
+        /// The <paramref name="state"/> carries the search across consecutive chunks.
+        /// </summary>
+        /// <returns>
+        /// True when the search has finished: <paramref name="dataStartPosition"/> is then <paramref name="bufferStart"/> plus
+        /// the offset of the first data value within <paramref name="buffer"/>, or -1 if the DATA entry is empty.
+        /// False when more input is needed.
+        /// </returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool TryFindDataStartPosition(
+        internal static bool TryFindDataStartPosition(
             ReadOnlySpan<byte> buffer, 
             long bufferStart, 
             ref DataStartSearchState state, 
@@ -225,6 +231,29 @@ namespace Px.Utils.PxFile.Data
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool TryProcessDataStartByte(byte currentByte, ref DataStartSearchState state)
+        {
+            if (state.IsCheckingUtf8Bom)
+            {
+                ReadOnlySpan<byte> bom = Encoding.UTF8.Preamble;
+                if (currentByte == bom[state.Utf8BomPrefixLength])
+                {
+                    state.IsCheckingUtf8Bom = ++state.Utf8BomPrefixLength < bom.Length;
+                    return false;
+                }
+
+                // Not a BOM after all, so the bytes held back as a possible BOM prefix are regular input.
+                state.IsCheckingUtf8Bom = false;
+                foreach (byte prefixByte in bom[..state.Utf8BomPrefixLength])
+                {
+                    TryProcessDataStartByteCore(prefixByte, ref state);
+                }
+            }
+
+            return TryProcessDataStartByteCore(currentByte, ref state);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool TryProcessDataStartByteCore(byte currentByte, ref DataStartSearchState state)
         {
             if (state.IsAfterDataKeyword)
             {
@@ -327,14 +356,14 @@ namespace Px.Utils.PxFile.Data
             }
 
             byte[] prefix = new byte[Encoding.UTF8.Preamble.Length];
-            int bytesRead = await stream.ReadAsync(prefix, cancellationToken);
+            int bytesRead = await stream.ReadAsync(prefix, cancellationToken).ConfigureAwait(false);
             if (bytesRead != prefix.Length || !prefix.AsSpan().SequenceEqual(Encoding.UTF8.Preamble))
             {
                 stream.Position = 0;
             }
         }
 
-        private struct DataStartSearchState(byte[] dataKeywordBytes, byte entrySeparator, byte keywordSeparator, byte stringDelimiter)
+        internal struct DataStartSearchState(byte[] dataKeywordBytes, byte entrySeparator, byte keywordSeparator, byte stringDelimiter)
         {
             public readonly byte EntrySeparator = entrySeparator;
             public readonly byte StringDelimiter = stringDelimiter;
@@ -342,9 +371,11 @@ namespace Px.Utils.PxFile.Data
             public bool IsInString;
             public bool IsAfterDataKeyword;
             public bool IsDataEntryEmpty;
+            public bool IsCheckingUtf8Bom = true;
+            public int Utf8BomPrefixLength;
         }
 
-        private struct EntryKeywordSearchState(byte[] keywordBytes, byte entrySeparator)
+        internal struct EntryKeywordSearchState(byte[] keywordBytes, byte entrySeparator)
         {
             public readonly byte[] KeywordBytes = keywordBytes;
             public readonly byte EntrySeparator = entrySeparator;

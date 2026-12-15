@@ -10,7 +10,7 @@ namespace Px.Utils.BinaryData.ValueConverters
     /// Uses the sequence of smallest positive subnormal bit patterns as sentinels and preserves the exact bit pattern when writing.
     /// </summary>
     /// <param name="bufferBytes">The size of the internal write buffer in bytes. The minimum effective size is <c>sizeof(double)</c>.</param>
-    public sealed class DoubleCodec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IBinaryValueCodec
+    public sealed class DoubleCodec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IAsyncBinaryValueCodec
     {
         /// <summary>
         /// The number of bytes per encoded value for this codec.

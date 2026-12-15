@@ -77,11 +77,26 @@ The entries need to be in the same key-value format as the output of the ```PxFi
  ```ReadDecimalDataValues(DecimalDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete)``` reads data from the px-file into the provided buffer. There are simillary named methods for reading data in to other types of buffers.
  The data will be written in to the buffer in order, starting form the offset.
 
+The reader uses a 64 KiB stream read buffer by default for both synchronous and asynchronous reads. Pass `readBufferSize` to either constructor to override it.
+
 **IMPORTANT!** The target map must have the same order as the complete file map. This is for performance reasons, we do not want to move back and forth in the file or generate a second indexer for placing the data in the buffer.
+
+The reader works with non-seekable streams too, such as network or blob download streams. The async methods use truly asynchronous stream reads, so they don't block a thread while waiting for I/O. With a non-seekable stream, keep using the same reader instance for consecutive partial reads.
 
 When the reader is created at stream position `0`, it finds the first non-whitespace data value after the top-level `DATA=` entry automatically. This also works with a UTF-8 BOM and multibyte metadata. The overload that accepts `dataStart` expects the absolute raw byte offset of that first value; use `StreamUtilities.FindDataStartPosition()` or `FindDataStartPositionAsync()` to obtain the offset from a seekable stream. Both helpers restore the original stream position and return `-1` when no data value is found, including an explicitly empty entry such as `DATA=;`.
 
 `StreamUtilities.FindKeywordPosition()` and `FindKeywordPositionAsync()` locate a specified keyword at the start of a top-level PX entry and return that keyword's raw byte offset. Use `FindDataStartPosition` or `FindDataStartPositionAsync` when locating the first data value after `DATA=`. Unlike the DATA-specific helpers, the generic keyword methods search from the stream's current position and leave it advanced after reading.
+
+#### Chunked data reading
+Large selections can be read without allocating a buffer for the whole selection. The `*InChunks` and `*InChunksAsync` methods of `PxFileStreamDataReader` allocate one internal buffer per read, no larger than the selection, and pass each filled chunk to a callback, in file order. The optional `chunkSize` parameter controls the maximum number of values per chunk (not bytes), defaults to 2048, and must be positive. This default keeps the buffer below the large-object-heap threshold for all three supported value types.
+
+- Chunks are never empty, and only the last chunk can be shorter than the chunk buffer.
+- Chunked reads use 64-bit cell counts. Array reads still require the selection to fit in the supplied array.
+- The chunk memory is reused after the callback returns (or its `ValueTask` completes), so copy values that must be retained.
+- The async variants await the callback before parsing further, so a slow consumer applies backpressure to the input stream.
+- If the callback throws or the read is cancelled, the exception is propagated, chunks already delivered are not rolled back, and the reader state is undefined afterwards.
+
+These methods are exposed through `IPxChunkedDataReader`, which can be mocked independently of `IPxFileStreamDataReader`.
 
 ### Metadata example
 ```csharp
@@ -106,6 +121,16 @@ When the reader is created at stream position `0`, it finds the first non-whites
     dataReader.ReadDecimalDataValues(output.Data, 0, metaWeUse, completeMap);
 ```
 
+### Chunked data reader example
+```csharp
+    using Stream blobStream = await OpenBlobStreamAsync();
+    using PxFileStreamDataReader dataReader = new(blobStream);
+    await dataReader.ReadDoubleDataValuesInChunksAsync(async (chunk, cancellationToken) =>
+    {
+        await ProcessChunkAsync(chunk, cancellationToken);
+    }, metaWeUse, completeMap, cancellationToken: cancellationToken);
+```
+
 ### Reader/builder configuration
 Behaviour of the reader and builder objects can be changed with ```PxFileConfiguration``` object.
 ```csharp
@@ -113,6 +138,17 @@ Behaviour of the reader and builder objects can be changed with ```PxFileConfigu
     conf.Content.PropertyTypeDefinitions["EXAMPLE"] = MetaPropertyType.TextArray;
     MatrixMetadataBuilder builder = new(conf);
 ```
+
+### Writing PX values to a binary stream
+
+Use `ReadBinaryDataValues` or `ReadBinaryDataValuesAsync` on `IPxBinaryDataOutput` to write a selection directly to a separate destination stream. Supply a codec that can represent the selected values; the reader does not choose one. All built-in codecs support asynchronous output.
+
+```csharp
+await reader.ReadBinaryDataValuesAsync(destination, new DoubleCodec(), target, complete,
+    cancellationToken: cancellationToken);
+```
+
+`DoubleCodec` is in `Px.Utils.BinaryData.ValueConverters`. The output contains only encoded values in file order, with no metadata or codec header. The caller owns the destination and is responsible for flushing or closing it. A failed or cancelled read may leave partial output.
 
 ### Binary data reading
 

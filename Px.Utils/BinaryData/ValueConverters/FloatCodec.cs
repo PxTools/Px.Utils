@@ -9,7 +9,7 @@ namespace Px.Utils.BinaryData.ValueConverters
     /// Codec for reading and writing 32-bit floating point values with sentinel-based <see cref="DataValueType"/> mapping.
     /// </summary>
     /// <param name="bufferBytes">The size of the internal write buffer in bytes. The minimum effective size is <c>sizeof(float)</c>.</param>
-    public sealed class FloatCodec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IBinaryValueCodec
+    public sealed class FloatCodec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IAsyncBinaryValueCodec
     {
         /// <summary>
         /// The number of bytes per encoded value for this codec.

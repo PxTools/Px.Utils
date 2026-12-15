@@ -11,7 +11,7 @@ namespace Px.Utils.BinaryData.ValueConverters
     /// Initializes a new instance of the <see cref="UInt24Codec"/> class.
     /// </remarks>
     /// <param name="bufferBytes">The size of the internal write buffer in bytes. The minimum effective size is 3.</param>
-    public sealed class UInt24Codec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IBinaryValueCodec
+    public sealed class UInt24Codec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IAsyncBinaryValueCodec
     {
         /// <summary>
         /// The number of bytes per encoded value for this codec.

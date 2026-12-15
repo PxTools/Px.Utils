@@ -69,7 +69,7 @@ internal sealed class DataScenarios(string databaseRoot, string expectationsRoot
         return new TestResult("Database validation", failures.Count == 0, stopwatch.Elapsed, failures);
     }
 
-    public TestResult VerifyQueries(string fixtureName, string scenarioName)
+    public TestResult VerifyQueries(string fixtureName, string scenarioName, int? chunkSize = null)
     {
         Stopwatch stopwatch = Stopwatch.StartNew();
         List<string> failures = [];
@@ -83,7 +83,7 @@ internal sealed class DataScenarios(string databaseRoot, string expectationsRoot
         {
             MatrixMap map = PxLoader.CreateMap(query.Dimensions);
             string filePath = Path.Combine(databaseRoot, "valid-files", query.FileName);
-            LoadedMatrix loaded = PxLoader.Load(filePath, fixtureName.StartsWith("limited", StringComparison.Ordinal) ? map : null);
+            LoadedMatrix loaded = PxLoader.Load(filePath, fixtureName.StartsWith("limited", StringComparison.Ordinal) ? map : null, chunkSize);
             failures.AddRange(IntegrationAssert.CompareDimensions($"{scenarioName} / {query.FileName}", query.Dimensions, loaded.Metadata));
             failures.AddRange(IntegrationAssert.CompareMatrix($"{scenarioName} / {query.Name}", map, query.Values, loaded.Matrix.Data));
         }
