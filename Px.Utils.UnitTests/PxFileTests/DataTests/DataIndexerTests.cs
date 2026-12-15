@@ -60,6 +60,21 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests
         }
 
         [TestMethod]
+        public void NextRemainsFalseAfterExhaustion()
+        {
+            MatrixMetadata testMeta = TestModelBuilder.BuildTestMetadata([5]);
+            MatrixMap matrixMap = new([new DimensionMap("var0", ["var0_val2", "var0_val3", "var0_val4"])]);
+            DataIndexer indexer = new(testMeta, matrixMap);
+
+            Assert.IsTrue(indexer.Next());
+            Assert.IsTrue(indexer.Next());
+            Assert.IsFalse(indexer.Next());
+            Assert.AreEqual(4, indexer.CurrentIndex);
+            Assert.IsFalse(indexer.Next());
+            Assert.AreEqual(4, indexer.CurrentIndex);
+        }
+
+        [TestMethod]
         public void TwoDimensions3val5valNextTest()
         {
             MatrixMetadata testMeta = TestModelBuilder.BuildTestMetadata([3, 5]);
@@ -175,6 +190,95 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests
         }
 
         [TestMethod]
+        public void LargeStridesAndCoordinateProductsDoNotWrap()
+        {
+            MatrixMetadata complete = TestModelBuilder.BuildTestMetadata([2, 256, 256, 256, 256]);
+            MatrixMap target = new(
+            [
+                new DimensionMap("var0", ["var0_val0", "var0_val1"]),
+                new DimensionMap("var1", ["var1_val255"]),
+                new DimensionMap("var2", ["var2_val0"]),
+                new DimensionMap("var3", ["var3_val0"]),
+                new DimensionMap("var4", ["var4_val0"])
+            ]);
+            DataIndexer indexer = new(complete, target);
+
+            Assert.AreEqual(4_278_190_080L, indexer.CurrentIndex);
+            Assert.IsTrue(indexer.Next());
+            Assert.AreEqual(8_573_157_376L, indexer.CurrentIndex);
+            Assert.IsFalse(indexer.Next());
+        }
+
+        [TestMethod]
+        public void CompleteMapLargerThanLongThrowsInsteadOfWrapping()
+        {
+            IMatrixMap complete = TestModelBuilder.BuildTestMetadata([256, 256, 256, 256, 256, 256, 256, 256]);
+            MatrixMap target = new([.. complete.DimensionMaps.Select(d => new DimensionMap(d.Code, [d.ValueCodes[0]]))]);
+
+            Assert.ThrowsExactly<OverflowException>(() => new DataIndexer(complete, target));
+        }
+
+        [TestMethod]
+        public void DataLengthLargerThanIntThrowsInsteadOfWrapping()
+        {
+            IMatrixMap complete = TestModelBuilder.BuildTestMetadata([2, 256, 256, 256, 256]);
+            DataIndexer indexer = new(complete, complete);
+
+            Assert.ThrowsExactly<OverflowException>(() => _ = indexer.DataLength);
+        }
+
+        [TestMethod]
+        public void DuplicateSourceValueCodesUseLastMatchingCoordinate()
+        {
+            MatrixMap complete = new([new DimensionMap("dim", ["a", "b", "a"])]);
+            MatrixMap target = new([new DimensionMap("dim", ["a", "b"])]);
+            DataIndexer indexer = new(complete, target);
+
+            Assert.AreEqual(2, indexer.CurrentIndex);
+            Assert.IsTrue(indexer.Next());
+            Assert.AreEqual(1, indexer.CurrentIndex);
+            Assert.IsFalse(indexer.Next());
+            Assert.AreEqual(1, indexer.CurrentIndex);
+        }
+
+        [TestMethod]
+        public void DuplicateSourceValueCodesUseLastMatchingCoordinateInLargeDimensions()
+        {
+            List<string> sourceCodes = ["a", "b", .. Enumerable.Range(0, 4096).Select(i => $"v{i}"), "a"];
+            MatrixMap complete = new([new DimensionMap("dim", sourceCodes)]);
+            MatrixMap target = new([new DimensionMap("dim", ["a", "b", "v0", "v1", "v2"])]);
+            DataIndexer indexer = new(complete, target);
+
+            Assert.AreEqual(sourceCodes.Count - 1, indexer.CurrentIndex);
+            Assert.IsTrue(indexer.Next());
+            Assert.AreEqual(1, indexer.CurrentIndex);
+            Assert.IsTrue(indexer.Next());
+            Assert.AreEqual(2, indexer.CurrentIndex);
+            Assert.IsTrue(indexer.Next());
+            Assert.AreEqual(3, indexer.CurrentIndex);
+            Assert.IsTrue(indexer.Next());
+            Assert.AreEqual(4, indexer.CurrentIndex);
+        }
+
+        [TestMethod]
+        public void UnknownDimensionCodeCausesArgumentException()
+        {
+            MatrixMap complete = new([new DimensionMap("source", ["a"])]);
+            MatrixMap target = new([new DimensionMap("target", ["a"])]);
+
+            Assert.ThrowsExactly<ArgumentException>(() => new DataIndexer(complete, target));
+        }
+
+        [TestMethod]
+        public void EmptyTargetDimensionCausesArgumentException()
+        {
+            MatrixMap complete = new([new DimensionMap("dim", ["a"])]);
+            MatrixMap target = new([new DimensionMap("dim", [])]);
+
+            Assert.ThrowsExactly<ArgumentException>(() => new DataIndexer(complete, target));
+        }
+
+        [TestMethod]
         public void MismatchingValueCodesShouldCauseArgumentException()
         {
             MatrixMetadata testMeta = TestModelBuilder.BuildTestMetadata([3, 2, 5]);
@@ -199,6 +303,23 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests
             ]);
 
             Assert.ThrowsExactly<ArgumentException>(() => new DataIndexer(testMeta, matrixMap));
+        }
+
+        [TestMethod]
+        public void RepeatedTargetDimensionShouldCauseArgumentException()
+        {
+            MatrixMap complete = new(
+            [
+                new DimensionMap("dim0", ["dim0_val0", "dim0_val1"]),
+                new DimensionMap("dim1", ["dim1_val0", "dim1_val1"])
+            ]);
+            MatrixMap target = new(
+            [
+                new DimensionMap("dim0", ["dim0_val0", "dim0_val1"]),
+                new DimensionMap("dim0", ["dim0_val0", "dim0_val1"])
+            ]);
+
+            Assert.ThrowsExactly<ArgumentException>(() => new DataIndexer(complete, target));
         }
     }
 }

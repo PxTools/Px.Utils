@@ -91,7 +91,7 @@ When the reader is created at stream position `0`, it finds the first non-whites
 Large selections can be read without allocating a buffer for the whole selection. The `*InChunks` and `*InChunksAsync` methods of `PxFileStreamDataReader` allocate one internal buffer per read, no larger than the selection, and pass each filled chunk to a callback, in file order. The optional `chunkSize` parameter controls the maximum number of values per chunk (not bytes), defaults to 2048, and must be positive. This default keeps the buffer below the large-object-heap threshold for all three supported value types.
 
 - Chunks are never empty, and only the last chunk can be shorter than the chunk buffer.
-- The complete map must not exceed `int.MaxValue` cells, even when the target selects only a few cells.
+- Chunked reads use 64-bit cell counts. Array reads still require the selection to fit in the supplied array.
 - The chunk memory is reused after the callback returns (or its `ValueTask` completes), so copy values that must be retained.
 - The async variants await the callback before parsing further, so a slow consumer applies backpressure to the input stream.
 - If the callback throws or the read is cancelled, the exception is propagated, chunks already delivered are not rolled back, and the reader state is undefined afterwards.

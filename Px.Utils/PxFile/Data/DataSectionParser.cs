@@ -58,12 +58,12 @@ namespace Px.Utils.PxFile.Data
         /// <summary>
         /// Number of values selected by the target map.
         /// </summary>
-        public int DataLength => _indexer.DataLength;
+        public long DataLength => _indexer.SelectedDataLength;
 
         /// <summary>
         /// Number of values in the complete data map.
         /// </summary>
-        public long CompleteDataLength { get; }
+        public long CompleteDataLength => _indexer.CompleteDataLength;
 
         /// <summary>
         /// True when every value selected by the target has been emitted, or the input ended.
@@ -90,7 +90,6 @@ namespace Px.Utils.PxFile.Data
             _indexer = new DataIndexer(complete, target);
             _parser = parser;
             _entrySeparator = entrySeparator;
-            CompleteDataLength = complete.DimensionMaps.Aggregate(1L, (length, dimension) => length * dimension.ValueCodes.Count);
             ReadIndex = readIndex;
         }
 

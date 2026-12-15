@@ -272,46 +272,85 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
         [TestMethod]
         [DataRow(false)]
         [DataRow(true)]
-        public async Task ReadDoubleDataValuesInChunksWithOversizedCompleteMapRejectsSingleCellSelection(bool asynchronous)
+        public async Task ReadDoubleDataValuesInChunksWithLargeSelectionDeliversValuesBeforeReportingTruncatedInput(bool asynchronous)
         {
-            List<string> codes = [.. Enumerable.Range(0, 256).Select(i => $"v{i}")];
-            MatrixMap complete = new(
-            [
-                new DimensionMap("a", ["first", "second"]),
-                new DimensionMap("b", codes),
-                new DimensionMap("c", codes),
-                new DimensionMap("d", codes),
-                new DimensionMap("e", codes)
-            ]);
-            MatrixMap target = new(
-            [
-                new DimensionMap("a", ["second"]),
-                new DimensionMap("b", ["v0"]),
-                new DimensionMap("c", ["v0"]),
-                new DimensionMap("d", ["v0"]),
-                new DimensionMap("e", ["v0"])
-            ]);
-            using CountingSeekableStream stream = new(Data);
+            MatrixMetadata complete = TestModelBuilder.BuildTestMetadata([2, 256, 256, 256, 256]);
+            using MemoryStream stream = new(Data);
             using PxFileStreamDataReader reader = new(stream);
-            int calls = 0;
+            List<double> values = [];
+            void Consume(ReadOnlyMemory<DoubleDataValue> chunk) =>
+                values.AddRange(chunk.ToArray().Select(value => value.UnsafeValue));
+
             ArgumentException exception = await Assert.ThrowsExactlyAsync<ArgumentException>(async () =>
             {
                 if (asynchronous)
                 {
-                    await reader.ReadDoubleDataValuesInChunksAsync((_, _) =>
+                    await reader.ReadDoubleDataValuesInChunksAsync((chunk, _) =>
                     {
-                        calls++;
+                        Consume(chunk);
                         return ValueTask.CompletedTask;
-                    }, target, complete, cancellationToken: TestContext.CancellationToken);
+                    }, complete, complete, chunkSize: 8, cancellationToken: TestContext.CancellationToken);
                 }
                 else
                 {
-                    reader.ReadDoubleDataValuesInChunks(_ => calls++, target, complete);
+                    reader.ReadDoubleDataValuesInChunks(Consume, complete, complete, chunkSize: 8);
                 }
             });
 
-            Assert.AreEqual("complete", exception.ParamName);
-            Assert.AreEqual(0, calls);
+            Assert.IsNull(exception.ParamName);
+            CollectionAssert.AreEqual(_allValues, values);
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public async Task ReadDoubleDataValuesInChunksWithLargeTargetOffsetDoesNotWrap(bool asynchronous)
+        {
+            MatrixMetadata complete = TestModelBuilder.BuildTestMetadata([2, 256, 256, 256, 256]);
+            MatrixMap target = new(
+            [
+                new DimensionMap("var0", ["var0_val1"]),
+                new DimensionMap("var1", ["var1_val0"]),
+                new DimensionMap("var2", ["var2_val0"]),
+                new DimensionMap("var3", ["var3_val0"]),
+                new DimensionMap("var4", ["var4_val0"])
+            ]);
+            using MemoryStream stream = new(Data);
+            using PxFileStreamDataReader reader = new(stream);
+            int delivered = 0;
+
+            ArgumentException exception = await Assert.ThrowsExactlyAsync<ArgumentException>(async () =>
+            {
+                if (asynchronous)
+                {
+                    await reader.ReadDoubleDataValuesInChunksAsync((chunk, _) =>
+                    {
+                        delivered += chunk.Length;
+                        return ValueTask.CompletedTask;
+                    }, target, complete, chunkSize: 1, cancellationToken: TestContext.CancellationToken);
+                }
+                else
+                {
+                    reader.ReadDoubleDataValuesInChunks(chunk => delivered += chunk.Length, target, complete, chunkSize: 1);
+                }
+            });
+
+            Assert.IsNull(exception.ParamName);
+            Assert.AreEqual(0, delivered);
+        }
+
+        [TestMethod]
+        public void ReadDoubleDataValuesRejectsLargeSelectionThatDoesNotFitInArray()
+        {
+            MatrixMetadata complete = TestModelBuilder.BuildTestMetadata([2, 256, 256, 256, 256]);
+            using MemoryStream stream = new(Data);
+            using PxFileStreamDataReader reader = new(stream);
+            DoubleDataValue[] buffer = new DoubleDataValue[1];
+
+            ArgumentException exception = Assert.ThrowsExactly<ArgumentException>(() =>
+                reader.ReadDoubleDataValues(buffer, 0, complete, complete));
+
+            Assert.AreEqual("buffer", exception.ParamName);
             Assert.AreEqual(0, stream.Position);
         }
 

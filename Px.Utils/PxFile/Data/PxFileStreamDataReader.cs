@@ -89,6 +89,7 @@ namespace Px.Utils.PxFile.Data
         /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
         /// or the requested values are outside the data section.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         public void ReadUnsafeDoubles(double[] buffer, int offset, IMatrixMap target, IMatrixMap complete, double[] missingValueEncodings)
         {
             ReadItems(buffer, offset, target, complete, new UnsafeDoubleParser(missingValueEncodings));
@@ -107,6 +108,7 @@ namespace Px.Utils.PxFile.Data
         /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
         /// or the requested values are outside the data section.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         public void ReadDoubleDataValues(DoubleDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete)
         {
             ReadItems(buffer, offset, target, complete, new DoubleDataValueParser());
@@ -125,6 +127,7 @@ namespace Px.Utils.PxFile.Data
         /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
         /// or the requested values are outside the data section.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         public void ReadDecimalDataValues(DecimalDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete)
         {
             ReadItems(buffer, offset, target, complete, new DecimalDataValueParser());
@@ -157,6 +160,7 @@ namespace Px.Utils.PxFile.Data
         /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
         /// or the requested values are outside the data section.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         public Task ReadUnsafeDoublesAsync(double[] buffer, int offset, IMatrixMap target, IMatrixMap complete, double[] missingValueEncodings)
         {
             return ReadItemsAsync(buffer, offset, target, complete, new UnsafeDoubleParser(missingValueEncodings), CancellationToken.None);
@@ -187,6 +191,7 @@ namespace Px.Utils.PxFile.Data
         /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
         /// or the requested values are outside the data section.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         /// <exception cref="TaskCanceledException">Thrown when the operation is cancelled. The reader state is undefined afterwards.</exception>
         public Task ReadUnsafeDoublesAsync(double[] buffer, int offset, IMatrixMap target, IMatrixMap complete, double[] missingValueEncodings, CancellationToken cancellationToken)
         {
@@ -206,6 +211,7 @@ namespace Px.Utils.PxFile.Data
         /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
         /// or the requested values are outside the data section.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         public Task ReadDoubleDataValuesAsync(DoubleDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete)
         {
             return ReadItemsAsync(buffer, offset, target, complete, new DoubleDataValueParser(), CancellationToken.None);
@@ -226,6 +232,7 @@ namespace Px.Utils.PxFile.Data
         /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
         /// or the requested values are outside the data section.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         /// <exception cref="TaskCanceledException">Thrown when the operation is cancelled. The reader state is undefined afterwards.</exception>
         public Task ReadDoubleDataValuesAsync(DoubleDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete, CancellationToken cancellationToken)
         {
@@ -245,6 +252,7 @@ namespace Px.Utils.PxFile.Data
         /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
         /// or the requested values are outside the data section.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         public Task ReadDecimalDataValuesAsync(DecimalDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete)
         {
             return ReadItemsAsync(buffer, offset, target, complete, new DecimalDataValueParser(), CancellationToken.None);
@@ -265,6 +273,7 @@ namespace Px.Utils.PxFile.Data
         /// Thrown when the target map is not a submap of the complete map, the buffer cannot hold the requested values
         /// or the requested values are outside the data section.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         /// <exception cref="TaskCanceledException">Thrown when the operation is cancelled. The reader state is undefined afterwards.</exception>
         public Task ReadDecimalDataValuesAsync(DecimalDataValue[] buffer, int offset, IMatrixMap target, IMatrixMap complete, CancellationToken cancellationToken)
         {
@@ -293,9 +302,10 @@ namespace Px.Utils.PxFile.Data
         /// </param>
         /// <exception cref="ArgumentException">
         /// Thrown when the target map is not a submap of the complete map, any target dimension is empty,
-        /// the complete map exceeds <see cref="int.MaxValue"/> cells, the chunk size is not positive,
+        /// the chunk size is not positive,
         /// or the requested values are outside the data section. Chunks delivered before the exception are not rolled back.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         /// <remarks>If <paramref name="consume"/> throws, the exception is propagated and the reader state is undefined afterwards.</remarks>
         public void ReadUnsafeDoublesInChunks(Action<ReadOnlyMemory<double>> consume, IMatrixMap target, IMatrixMap complete, double[] missingValueEncodings, int chunkSize = DefaultChunkSize)
         {
@@ -316,9 +326,10 @@ namespace Px.Utils.PxFile.Data
         /// <param name="complete">Map defining the complete data set.</param>
         /// <exception cref="ArgumentException">
         /// Thrown when the target map is not a submap of the complete map, any target dimension is empty,
-        /// the complete map exceeds <see cref="int.MaxValue"/> cells, the chunk size is not positive,
+        /// the chunk size is not positive,
         /// or the requested values are outside the data section. Chunks delivered before the exception are not rolled back.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         /// <remarks>If <paramref name="consume"/> throws, the exception is propagated and the reader state is undefined afterwards.</remarks>
         public void ReadDoubleDataValuesInChunks(Action<ReadOnlyMemory<DoubleDataValue>> consume, IMatrixMap target, IMatrixMap complete, int chunkSize = DefaultChunkSize)
         {
@@ -339,9 +350,10 @@ namespace Px.Utils.PxFile.Data
         /// <param name="complete">Map defining the complete data set.</param>
         /// <exception cref="ArgumentException">
         /// Thrown when the target map is not a submap of the complete map, any target dimension is empty,
-        /// the complete map exceeds <see cref="int.MaxValue"/> cells, the chunk size is not positive,
+        /// the chunk size is not positive,
         /// or the requested values are outside the data section. Chunks delivered before the exception are not rolled back.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         /// <remarks>If <paramref name="consume"/> throws, the exception is propagated and the reader state is undefined afterwards.</remarks>
         public void ReadDecimalDataValuesInChunks(Action<ReadOnlyMemory<DecimalDataValue>> consume, IMatrixMap target, IMatrixMap complete, int chunkSize = DefaultChunkSize)
         {
@@ -368,9 +380,10 @@ namespace Px.Utils.PxFile.Data
         /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
         /// <exception cref="ArgumentException">
         /// Thrown when the target map is not a submap of the complete map, any target dimension is empty,
-        /// the complete map exceeds <see cref="int.MaxValue"/> cells, the chunk size is not positive,
+        /// the chunk size is not positive,
         /// or the requested values are outside the data section. Chunks delivered before the exception are not rolled back.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         /// <exception cref="TaskCanceledException">Thrown when the operation is cancelled. The reader state is undefined afterwards.</exception>
         /// <remarks>If <paramref name="consume"/> throws, the exception is propagated and the reader state is undefined afterwards.</remarks>
         public Task ReadUnsafeDoublesInChunksAsync(
@@ -400,9 +413,10 @@ namespace Px.Utils.PxFile.Data
         /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
         /// <exception cref="ArgumentException">
         /// Thrown when the target map is not a submap of the complete map, any target dimension is empty,
-        /// the complete map exceeds <see cref="int.MaxValue"/> cells, the chunk size is not positive,
+        /// the chunk size is not positive,
         /// or the requested values are outside the data section. Chunks delivered before the exception are not rolled back.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         /// <exception cref="TaskCanceledException">Thrown when the operation is cancelled. The reader state is undefined afterwards.</exception>
         /// <remarks>If <paramref name="consume"/> throws, the exception is propagated and the reader state is undefined afterwards.</remarks>
         public Task ReadDoubleDataValuesInChunksAsync(
@@ -431,9 +445,10 @@ namespace Px.Utils.PxFile.Data
         /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
         /// <exception cref="ArgumentException">
         /// Thrown when the target map is not a submap of the complete map, any target dimension is empty,
-        /// the complete map exceeds <see cref="int.MaxValue"/> cells, the chunk size is not positive,
+        /// the chunk size is not positive,
         /// or the requested values are outside the data section. Chunks delivered before the exception are not rolled back.
         /// </exception>
+        /// <exception cref="OverflowException">Thrown when the complete map or target selection exceeds <see cref="long.MaxValue"/> cells.</exception>
         /// <exception cref="TaskCanceledException">Thrown when the operation is cancelled. The reader state is undefined afterwards.</exception>
         /// <remarks>If <paramref name="consume"/> throws, the exception is propagated and the reader state is undefined afterwards.</remarks>
         public Task ReadDecimalDataValuesInChunksAsync(
@@ -469,6 +484,7 @@ namespace Px.Utils.PxFile.Data
             ThrowIfDataSectionEnded();
             _input.EnsureDataStart();
 
+            int dataLength = (int)parser.DataLength;
             int written = 0;
             while (!parser.IsFinished)
             {
@@ -478,7 +494,7 @@ namespace Px.Utils.PxFile.Data
                     written += parser.Complete(buffer.AsSpan(offset + written));
                     break;
                 }
-                written += ParseBuffered(parser, buffer.AsSpan(offset + written, parser.DataLength - written));
+                written += ParseBuffered(parser, buffer.AsSpan(offset + written, dataLength - written));
             }
 
             CompleteRead(parser, written);
@@ -494,6 +510,7 @@ namespace Px.Utils.PxFile.Data
             {
                 await _input.EnsureDataStartAsync(cancellationToken).ConfigureAwait(false);
 
+                int dataLength = (int)parser.DataLength;
                 int written = 0;
                 while (!parser.IsFinished)
                 {
@@ -507,7 +524,7 @@ namespace Px.Utils.PxFile.Data
                             break;
                         }
                     }
-                    written += ParseBuffered(parser, buffer.AsSpan(offset + written, parser.DataLength - written));
+                    written += ParseBuffered(parser, buffer.AsSpan(offset + written, dataLength - written));
                 }
 
                 CompleteRead(parser, written);
@@ -526,7 +543,7 @@ namespace Px.Utils.PxFile.Data
             T[] chunkBuffer = CreateChunkBuffer<T>(chunkSize, parser.DataLength);
             _input.EnsureDataStart();
 
-            int delivered = 0;
+            long delivered = 0;
             int filled = 0;
             while (!parser.IsFinished)
             {
@@ -571,7 +588,7 @@ namespace Px.Utils.PxFile.Data
             {
                 await _input.EnsureDataStartAsync(cancellationToken).ConfigureAwait(false);
 
-                int delivered = 0;
+                long delivered = 0;
                 int filled = 0;
                 while (!parser.IsFinished)
                 {
@@ -634,21 +651,11 @@ namespace Px.Utils.PxFile.Data
                 throw new ArgumentException("Target dimensions must contain at least one value.", nameof(target));
             }
 
-            long completeSize = 1;
-            foreach (IDimensionMap dimension in complete.DimensionMaps)
-            {
-                completeSize *= dimension.ValueCodes.Count;
-                if (completeSize > int.MaxValue)
-                {
-                    throw new ArgumentException($"The complete map cannot exceed {int.MaxValue} cells for chunked reads.", nameof(complete));
-                }
-            }
-
             return CreateParser<T, TParser>(target, complete, valueParser);
         }
 
         // A read never needs more buffer space than the values it selects.
-        private static T[] CreateChunkBuffer<T>(int chunkSize, int dataLength) => new T[Math.Max(1, Math.Min(chunkSize, dataLength))];
+        private static T[] CreateChunkBuffer<T>(int chunkSize, long dataLength) => new T[(int)Math.Max(1, Math.Min(chunkSize, dataLength))];
 
         private DataSectionParser<T, TParser> CreateParser<T, TParser>(IMatrixMap target, IMatrixMap complete, TParser valueParser)
             where TParser : struct, IDataValueParser<T>
@@ -665,7 +672,7 @@ namespace Px.Utils.PxFile.Data
             return produced;
         }
 
-        private void CompleteRead<T, TParser>(DataSectionParser<T, TParser> parser, int written)
+        private void CompleteRead<T, TParser>(DataSectionParser<T, TParser> parser, long written)
             where TParser : struct, IDataValueParser<T>
         {
             _readIndex = parser.ReadIndex;
