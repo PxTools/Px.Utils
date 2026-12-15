@@ -2,7 +2,7 @@
 
 > Validation pipeline, interfaces, result types, and extensibility.
 
-## Interfaces
+## Interfaces and pipeline
 
 | Interface | Implementations | Purpose |
 |---|---|---|
@@ -12,8 +12,6 @@
 | `IPxFileStreamValidatorAsync` | `SyntaxValidator`, `DataValidator`, `PxFileValidator` | Async stream-based PX file validation |
 | `IDatabaseValidator` | — (consumer-provided) | Extension point for database-level custom validators |
 | `IFileSystem` | `LocalFileSystem` | File system abstraction for database validation |
-
-## Pipeline
 
 `PxFileValidator` orchestrates: `SyntaxValidator` → `ContentValidator` → `DataValidator` → custom validators.
 
@@ -28,48 +26,29 @@ Concrete validators also expose `ValidationOptions` overloads. `ValidationOption
 
 ### SyntaxValidator
 
-Validates PX file metadata syntax (key-value structure, encoding, characters).  
-File: `Validation/SyntaxValidation/SyntaxValidator.cs`  
-Partial helpers: `SyntaxValidationFunctions.StringValidationFunctions.cs`, `KeyValueValidationFunctions.cs`, `StructuredValidationFunctions.cs`
+Validates PX file metadata syntax, including key-value structure, encoding, and characters. Implementation: `Validation/SyntaxValidation/`.
 
 Before parsing metadata, it locates the first non-whitespace value after the top-level `DATA=` entry using `StreamUtilities`. `SyntaxValidationResult.DataStartStreamPosition` is the resulting absolute raw byte offset, suitable for direct assignment to `Stream.Position`, or `-1` if no data value is found. An empty entry such as `DATA=;` is treated as missing data and produces error-level `StartOfDataSectionNotFound` feedback in file and standalone data validation.
 
 ### ContentValidator
 
-Validates metadata content (required keys, language definitions, dimension consistency).  
-File: `Validation/ContentValidation/ContentValidator.cs`  
-Partial files: `ValidationEntryFunctions.cs`, `ValidationFindKeywordFunctions.cs`, `ContentValidator.TimeRanges.cs`, `UtilityMethods.cs`
+Validates required metadata, language definitions, and dimension consistency. Implementation: `Validation/ContentValidation/`.
 
 Both `STUB` and `HEADING` entries are required for every language. A missing dimension axis is reported as an error, and the file is invalid for the built-in metadata builder and data reader.
 
 Dimension type validation uses `PxFileConfiguration.TokenDefinitions.VariableTypeTokens`. The first configured token for each dimension type is treated as the recommended primary value, while additional configured tokens are accepted as aliases and reported as warnings.
 
-`TIMEVAL` entries require a dimension specifier. Time dimension codes must match
-the interval-specific formats in [the PX specification](PXFILE_SPECIFICATION.md#timeval);
-incorrect formats are errors for both ranges and timestamp lists. Range endpoints
-contain digits only. Syntax and content validation use a validation-layer range
-parser independent of the metadata builder's range extraction. At most one format
-error is reported per dimension and interval, even when multiple translations
-contain invalid codes. A short-form
-range must match all consecutive time-dimension codes within its inclusive
-endpoints, with no codes outside the range. When codes
-are absent for a range, default-language values are checked in the same format.
-An incorrect format prevents a complete continuity check, but detected invalid
-or out-of-range codes are still reported. Full timestamp lists are not subject
-to the range completeness check, and their value labels are not checked when
-codes are absent.
+`TIMEVAL` entries require a dimension specifier, interval-appropriate codes, and digit-only range endpoints. Short-form ranges must include every consecutive time code between their inclusive endpoints; when codes are absent, default-language values are checked. Invalid formats prevent the continuity check, but detected invalid or out-of-range codes are still reported. Full timestamp lists are not subject to range-completeness checks. See [the PX specification](PXFILE_SPECIFICATION.md#timeval) for formats.
 
 ### DataValidator
 
-Validates data section (row counts, row lengths, value types, separators).  
-File: `Validation/DataValidation/DataValidator.cs`
+Validates data section row counts, row lengths, value types, and separators. Implementation: `Validation/DataValidation/`.
 
 When invoked at the start of a stream, it uses its supplied `PxFileConfiguration` to locate the configured DATA keyword and syntax separators.
 
 ### DatabaseValidator
 
-Validates entire PX database directory (all `.px` files, alias files, directory structure).  
-File: `Validation/DatabaseValidation/DatabaseValidator.cs`
+Validates a PX database directory, including `.px` files, alias files, and directory structure. Implementation: `Validation/DatabaseValidation/`.
 
 ## Extensibility
 
@@ -81,68 +60,13 @@ File: `Validation/DatabaseValidation/DatabaseValidator.cs`
 ## Result Types
 
 - `ValidationResult` — wraps `ValidationFeedback`
-- `ValidationFeedback` — `ConcurrentDictionary<ValidationFeedbackKey, List<ValidationFeedbackValue>>`
+- `ValidationFeedback` — groups feedback values by level and rule
 - `ValidationFeedbackKey` — (`ValidationFeedbackLevel`, `ValidationFeedbackRule`)
 - `ValidationFeedbackLevel` — `Warning` | `Error`
-- `ValidationFeedbackRule` — enum with 59 rule codes (see `Validation/Enums.cs`)
+- `ValidationFeedbackRule` — rule codes in `Validation/Enums.cs`
 
-`ValidationFeedback.Add` and `AddRange` synchronize with each other using a private lock. Direct dictionary operations and access to the mutable value lists do not participate in that lock; callers must avoid concurrent list access or mutation, and must keep an `AddRange` source stable while it is read.
+`ValidationOptions.MaxFeedbackItemsPerSignature` defaults to 100 retained items per filename, level, and rule. Use `ValidationOptions.Unlimited` or set the limit to `null` to retain all findings. Limits are applied as findings are reported, including during concurrent database validation; a retained item is annotated when further findings were detected. See [ADR 005](adr.md#005-bound-validation-feedback-while-scanning) for the rationale and trade-off.
 
-## Dependency Graph
+`ValidationFeedback` is a concurrent dictionary, but its values are mutable lists. Its `Add` and `AddRange` helpers synchronize with each other; direct access to the dictionary or lists is not synchronized.
 
-```
-PxFileValidator
-├── SyntaxValidator : IPxFileStreamValidator
-│   ├── PxFileConfiguration
-│   ├── CustomSyntaxValidationFunctions (optional)
-│   └── IFileSystem → LocalFileSystem
-├── ContentValidator : IValidator
-│   ├── PxFileConfiguration
-│   ├── ValidationStructuredEntry[] (from SyntaxValidator)
-│   └── CustomContentValidationFunctions (optional)
-├── DataValidator : IPxFileStreamValidator
-│   └── PxFileConfiguration
-└── Custom validators (optional)
-
-DatabaseValidator : IValidator, IValidatorAsync
-├── IFileSystem → LocalFileSystem
-├── PxFileConfiguration
-├── PxFileMetadataReader
-├── SyntaxValidator
-└── IDatabaseValidator[] (optional custom)
-```
-
-## File Map
-
-```
-Validation/
-├── IValidator.cs                            -- IValidator, IValidatorAsync
-├── IPxFileStreamValidator.cs                -- IPxFileStreamValidator, IPxFileStreamValidatorAsync
-├── IValidationResult.cs                     -- ValidationResult
-├── ValidationFeedback.cs                    -- ValidationFeedbackKey, ValidationFeedbackValue, ValidationFeedback
-├── ValidationOptions.cs                     -- Feedback retention configuration
-├── ValidationFeedbackSink.cs                -- Concurrent feedback retention and truncation
-├── ValidationObject.cs                      -- Validation context
-├── Enums.cs                                 -- ValidationFeedbackLevel, ValidationFeedbackRule, ValueType
-├── PxFileValidator.cs                       -- Orchestrator
-├── ContentValidation/
-│   ├── ContentValidator.cs                  -- + partial files
-│   ├── ContentValidationResult.cs
-│   └── CustomContentValidationFunctions.cs
-├── DataValidation/
-│   ├── DataValidator.cs
-│   └── DataValidatorFunctions.cs
-├── DatabaseValidation/
-│   ├── DatabaseValidator.cs
-│   ├── DatabaseValidatorFunctions.cs
-│   ├── IFileSystem.cs
-│   └── LocalFileSystem.cs
-└── SyntaxValidation/
-    ├── SyntaxValidator.cs
-    ├── SyntaxValidationFunctions.*.cs
-    ├── SyntaxValidationResult.cs
-    ├── SyntaxValidationUtilityMethods.cs
-    ├── CustomSyntaxValidationFunctions.cs
-    ├── ValidationEntry.cs / ValidationStructuredEntry.cs / ValidationKeyValuePair.cs
-    └── Bcp47Codes.cs
-```
+Implementation is organized under `Validation/` by concern: orchestration, syntax, content, data, and database validation.

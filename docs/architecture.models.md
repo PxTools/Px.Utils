@@ -67,7 +67,7 @@ of validation and assumes its input has already passed PX file validation. Range
 syntax, endpoint formats, period bounds and dimension consistency are checked by
 the validation pipeline rather than the builder.
 
-`PxFileConfiguration.TokenDefinitions.VariableTypeTokens` exposes a configurable `Dictionary<string, DimensionType>` (`Mappings`) used by both parsing and validation for `VARIABLE-TYPE` values. The dictionary uses `StringComparer.OrdinalIgnoreCase`, so lookups are case-insensitive by default. Custom aliases can be added by inserting additional keys into `Mappings`.
+`VARIABLE-TYPE` token mappings are configurable through `PxFileConfiguration`; defaults and configuration details are listed in the [overview](architecture.overview.md#configuration).
 
 ## Extension Methods
 
@@ -77,17 +77,3 @@ the validation pipeline rather than the builder.
 | `MatrixMetadataExtensions` | Metadata transforms and queries |
 | `DimensionMapExtensions` | Dimension map utilities |
 | `PropertyUtilities` | Property parsing and cleaning |
-
-## Dependency Graph
-
-```
-Matrix<T>
-├── IReadOnlyMatrixMetadata → MatrixMetadata
-│   ├── Dimension / ContentDimension / TimeDimension
-│   │   └── ValueList → DimensionValue / ContentDimensionValue
-│   └── MetaProperty subtypes
-└── DataIndexer (for GetTransform)
-
-MatrixMetadataBuilder : IMatrixMetadataBuilder
-└── PxFileConfiguration
-```
