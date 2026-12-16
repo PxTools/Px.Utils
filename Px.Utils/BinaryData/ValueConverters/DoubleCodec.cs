@@ -7,7 +7,8 @@ namespace Px.Utils.BinaryData.ValueConverters
 {
     /// <summary>
     /// Codec for reading and writing 64-bit floating point values with sentinel-based <see cref="DataValueType"/> mapping.
-    /// Uses the sequence of smallest positive subnormal bit patterns as sentinels and preserves the exact bit pattern when writing.
+    /// Uses the sequence of smallest positive subnormal bit patterns as sentinels and maps colliding values to
+    /// <see cref="DataValueType.CanNotRepresent"/>.
     /// </summary>
     /// <param name="bufferBytes">The size of the internal write buffer in bytes. The minimum effective size is <c>sizeof(double)</c>.</param>
     public sealed class DoubleCodec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IAsyncBinaryValueCodec
@@ -91,8 +92,20 @@ namespace Px.Utils.BinaryData.ValueConverters
         /// <param name="value">The value to encode and write.</param>
         protected override void WriteEncodedValue(Span<byte> buffer, int offset, DoubleDataValue value)
         {
-            double dValue = value.Type == DataValueType.Exists ? value.UnsafeValue : MapTo(value.Type);
-            long bits = BitConverter.DoubleToInt64Bits(dValue);
+            long bits;
+            if (value.Type == DataValueType.Exists)
+            {
+                bits = BitConverter.DoubleToInt64Bits(value.UnsafeValue);
+                if (bits >= MissingSentinelBits && bits <= NillSentinelBits)
+                {
+                    bits = BitConverter.DoubleToInt64Bits(MapTo(DataValueType.CanNotRepresent));
+                }
+            }
+            else
+            {
+                bits = BitConverter.DoubleToInt64Bits(MapTo(value.Type));
+            }
+
             BinaryPrimitives.WriteInt64LittleEndian(buffer.Slice(offset, ByteCount), bits);
         }
 

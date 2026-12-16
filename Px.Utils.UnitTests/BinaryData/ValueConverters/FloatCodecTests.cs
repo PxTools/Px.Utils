@@ -60,6 +60,31 @@ namespace Px.Utils.UnitTests.BinaryData.ValueConverters
         }
 
         [TestMethod]
+        public void WriteExistsValueInSentinelRangeAsCanNotRepresent()
+        {
+            FloatCodec codec = CreateCodec();
+            DoubleDataValue[] input =
+            [
+                new(float.Epsilon, DataValueType.Exists),
+                new(7 * (double)float.Epsilon, DataValueType.Exists),
+                new(8 * (double)float.Epsilon, DataValueType.Exists),
+                new(0, DataValueType.Missing)
+            ];
+            using MemoryStream stream = new();
+
+            codec.Write(input, stream);
+
+            DoubleDataValue[] output = new DoubleDataValue[input.Length];
+            codec.Read(stream.ToArray(), output);
+
+            Assert.AreEqual(DataValueType.CanNotRepresent, output[0].Type);
+            Assert.AreEqual(DataValueType.CanNotRepresent, output[1].Type);
+            Assert.AreEqual(DataValueType.Exists, output[2].Type);
+            Assert.AreEqual(8 * (double)float.Epsilon, output[2].UnsafeValue);
+            Assert.AreEqual(DataValueType.Missing, output[3].Type);
+        }
+
+        [TestMethod]
         public void ReadDecimalExistsRoundtrip()
         {
             FloatCodec codec = new();
