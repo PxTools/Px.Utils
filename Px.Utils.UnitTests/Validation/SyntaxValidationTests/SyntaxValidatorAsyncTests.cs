@@ -7,7 +7,7 @@ using Px.Utils.PxFile.Metadata;
 namespace Px.Utils.UnitTests.SyntaxValidationTests
 {
     [TestClass]
-    public class StreamSyntaxValidationAsyncTests
+    public class SyntaxValidatorAsyncTests
     {
         private readonly string filename = "foo";
         private readonly ValidationFeedback feedback = [];
