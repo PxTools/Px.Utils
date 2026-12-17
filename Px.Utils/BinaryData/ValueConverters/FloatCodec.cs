@@ -90,9 +90,26 @@ namespace Px.Utils.BinaryData.ValueConverters
         /// <param name="value">The value to encode and write.</param>
         protected override void WriteEncodedValue(Span<byte> buffer, int offset, DoubleDataValue value)
         {
-            float fValue = value.Type == DataValueType.Exists ? (float)value.UnsafeValue : MapTo(value.Type);
-            int bits = BitConverter.SingleToInt32Bits(fValue);
+            int bits;
+            if (value.Type == DataValueType.Exists)
+            {
+                bits = BitConverter.SingleToInt32Bits((float)value.UnsafeValue);
+                if (IsSentinelBits(bits))
+                {
+                    bits = BitConverter.SingleToInt32Bits(MapTo(DataValueType.CanNotRepresent));
+                }
+            }
+            else
+            {
+                bits = BitConverter.SingleToInt32Bits(MapTo(value.Type));
+            }
+
             BinaryPrimitives.WriteInt32LittleEndian(buffer.Slice(offset, ByteCount), bits);
+        }
+
+        internal static bool IsSentinelBits(int bits)
+        {
+            return bits >= MissingSentinelBits && bits <= NillSentinelBits;
         }
 
         /// <summary>
@@ -113,7 +130,7 @@ namespace Px.Utils.BinaryData.ValueConverters
         private static DataValueType MapFrom(float value)
         {
             int bits = BitConverter.SingleToInt32Bits(value);
-            if (bits >= MissingSentinelBits && bits <= NillSentinelBits)
+            if (IsSentinelBits(bits))
             {
                 return SentinelValueMapping.GetType(bits - MissingSentinelBits);
             }
