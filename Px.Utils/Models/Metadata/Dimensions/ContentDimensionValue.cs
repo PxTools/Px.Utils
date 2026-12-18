@@ -4,6 +4,9 @@ using System.Text.Json.Serialization;
 
 namespace Px.Utils.Models.Metadata.Dimensions
 {
+    /// <summary>
+    /// A content-dimension value with unit, update time, and precision metadata.
+    /// </summary>
     public class ContentDimensionValue : DimensionValue
     {
         /// <summary>

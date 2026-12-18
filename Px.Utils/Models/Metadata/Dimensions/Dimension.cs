@@ -47,6 +47,12 @@ namespace Px.Utils.Models.Metadata.Dimensions
 
         IReadOnlyList<string> IDimensionMap.ValueCodes => Values.Codes;
 
+        /// <summary>
+        /// Creates a dimension containing values in the order specified by a dimension map.
+        /// </summary>
+        /// <param name="map">The map that selects and orders dimension values.</param>
+        /// <returns>A transformed dimension with the same code, name, properties, and type.</returns>
+        /// <exception cref="ArgumentException">A mapped value code is not present in this dimension.</exception>
         public virtual Dimension GetTransform(IDimensionMap map)
         {
             ValueList newValues = new(map.ValueCodes.Select(code =>
@@ -60,6 +66,9 @@ namespace Px.Utils.Models.Metadata.Dimensions
 
         #endregion
 
+        /// <summary>
+        /// Initializes a dimension from a value list.
+        /// </summary>
         /// <param name="code">Unique code among all the dimensions of the metadata matrix</param>
         /// <param name="name">Multilanguage name of the dimension</param>
         /// <param name="additionalProperties">Properties of the dimension, excluding the required properties</param>
@@ -76,6 +85,9 @@ namespace Px.Utils.Models.Metadata.Dimensions
             Values = values;
         }
 
+        /// <summary>
+        /// Initializes a dimension from an ordered list of dimension values.
+        /// </summary>
         /// <param name="code">Unique code among all the dimensions of the metadata matrix</param>
         /// <param name="name">Multilanguage name of the dimension</param>
         /// <param name="additionalProperties">Properties of the dimension, excluding the required properties</param>

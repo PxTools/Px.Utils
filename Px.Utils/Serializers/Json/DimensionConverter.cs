@@ -13,11 +13,23 @@ namespace Px.Utils.Serializers.Json
     /// </summary>
     public class DimensionConverter : JsonConverter<Dimension>
     {
+        /// <summary>
+        /// Determines whether the converter can handle the specified type.
+        /// </summary>
+        /// <param name="typeToConvert">The type to inspect.</param>
+        /// <returns><see langword="true"/> when the type implements <see cref="IReadOnlyDimension"/>.</returns>
         public override bool CanConvert(Type typeToConvert)
         {
             return typeToConvert.IsAssignableTo(typeof(IReadOnlyDimension));
         }
 
+        /// <summary>
+        /// Deserializes a JSON object into the matching dimension subtype.
+        /// </summary>
+        /// <param name="reader">The JSON reader positioned at the dimension object.</param>
+        /// <param name="typeToConvert">The requested target type.</param>
+        /// <param name="options">The serializer options to use.</param>
+        /// <returns>The deserialized dimension.</returns>
         public override Dimension? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             if (reader.TokenType != JsonTokenType.StartObject)
@@ -66,6 +78,12 @@ namespace Px.Utils.Serializers.Json
             return new Dimension(code, name, additionalProperties, values, type);
         }
 
+        /// <summary>
+        /// Serializes a dimension, including fields specific to its subtype.
+        /// </summary>
+        /// <param name="writer">The JSON writer to write to.</param>
+        /// <param name="value">The dimension to serialize.</param>
+        /// <param name="options">The serializer options to use.</param>
         public override void Write(Utf8JsonWriter writer, Dimension value, JsonSerializerOptions options)
         {
             writer.WriteStartObject();

@@ -198,57 +198,6 @@ namespace Px.Utils.Validation.DataValidation
             _filename = filename;
         }
 
-        private ValidationFeedback ValidateDataStream(Stream stream, CancellationToken? cancellationToken = null)
-        {
-            ValidationFeedback validationFeedbacks = [];
-            byte endOfData = (byte)_conf.Symbols.EntrySeparator;
-            _currentEntry = new(_streamBufferSize);
-            byte[] buffer = new byte[_streamBufferSize];
-            int bytesRead = 0;
-
-            do
-            {
-                cancellationToken?.ThrowIfCancellationRequested();
-                for (int i = 0; i < bytesRead; i++)
-                {
-                    byte currentByte = buffer[i];
-                    _currentCharacterType = currentByte switch
-                    {
-                        CharacterConstants.SPACE or CharacterConstants.HORIZONTALTAB => EntryType.DataItemSeparator,
-                        CharacterConstants.LINEFEED or CharacterConstants.CARRIAGERETURN => EntryType.LineSeparator,
-                        >= CharacterConstants.QUOTATIONMARK and not CharacterConstants.SEMICOLON => EntryType.DataItem,
-                        _ when currentByte == endOfData => EntryType.EndOfData,
-                        _ => EntryType.Unknown
-                    };
-                    if (_currentCharacterType != _currentEntryType)
-                    {
-                        HandleEntryTypeChange(ref validationFeedbacks);
-                        if (_currentCharacterType != EntryType.DataItemSeparator)
-                        {
-                            HandleNonSeparatorType(ref validationFeedbacks);
-                        }
-                        _currentEntryType = _currentCharacterType;
-                        _currentEntry.Clear();
-                    }
-
-                    _currentEntry.Add(currentByte);
-                    _charPosition++;
-                }
-            }
-            while ((bytesRead = stream.Read(buffer, 0, buffer.Length)) > 0);
-
-            if (numOfRows != _lineNumber - 1)
-            {
-                validationFeedbacks.Add(new(
-                    new(ValidationFeedbackLevel.Error,
-                        ValidationFeedbackRule.DataValidationFeedbackInvalidRowCount),
-                    new(_filename, _lineNumber + startRow, _charPosition, $" Expected {numOfRows} rows, got {_lineNumber - 1} rows."))
-                );
-            }
-
-            return validationFeedbacks;
-        }
-
         private void ValidateDataStream(Stream stream, ValidationFeedbackSink sink, CancellationToken? cancellationToken = null)
         {
             byte endOfData = (byte)_conf.Symbols.EntrySeparator;
@@ -296,43 +245,6 @@ namespace Px.Utils.Validation.DataValidation
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void HandleEntryTypeChange(ref ValidationFeedback validationFeedbacks)
-        {
-            if (_currentEntryType == EntryType.Unknown && (_lineNumber > 1 || _charPosition > 0))
-            {
-                validationFeedbacks.Add(new(
-                    new(ValidationFeedbackLevel.Error, ValidationFeedbackRule.DataValidationFeedbackInvalidChar),
-                    new(_filename, _lineNumber + startRow, _charPosition))
-                );
-            }
-            else
-            {
-                // OBS: All valid numbers end with number char (_currentEntry[^1] > '.')
-                List<IDataValidator> validators = _currentEntryType switch
-                {
-                    EntryType.DataItemSeparator => _dataSeparatorValidators,
-                    EntryType.DataItem => _currentEntry[^1] > '.' ? _dataNumValidators : _dataStringValidators,
-                    _ => _commonValidators
-                };
-
-                foreach (IDataValidator validator in validators)
-                {
-                    KeyValuePair<ValidationFeedbackKey, ValidationFeedbackValue>? feedback = validator.Validate(
-                        _currentEntry,
-                        _currentEntryType,
-                        _encoding,
-                        _lineNumber + startRow,
-                        _charPosition,
-                        _filename);
-                    if (feedback is not null)
-                    {
-                        validationFeedbacks.Add((KeyValuePair<ValidationFeedbackKey, ValidationFeedbackValue>)feedback);
-                    }
-                }
-            }
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void HandleEntryTypeChange(ValidationFeedbackSink sink)
         {
             if (_currentEntryType == EntryType.Unknown && (_lineNumber > 1 || _charPosition > 0))
@@ -358,30 +270,6 @@ namespace Px.Utils.Validation.DataValidation
                 {
                     sink.Report(feedback.Value);
                 }
-            }
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void HandleNonSeparatorType(ref ValidationFeedback validationFeedbacks)
-        {
-            if (_currentCharacterType == EntryType.DataItem)
-            {
-                _currentRowLength++;
-            }
-            else if (_currentCharacterType == EntryType.LineSeparator)
-            {
-                if (_currentRowLength != rowLen)
-                {
-                    validationFeedbacks.Add(new(
-                        new(ValidationFeedbackLevel.Error,
-                        ValidationFeedbackRule.DataValidationFeedbackInvalidRowLength),
-                        new(_filename, _lineNumber + startRow, _charPosition,
-                        $"Expected {rowLen}, got row length of {_currentRowLength}."))
-                    );
-                }
-                _lineNumber++;
-                _currentRowLength = 0;
-                _charPosition = 0;
             }
         }
 
@@ -444,10 +332,15 @@ namespace Px.Utils.Validation.DataValidation
     /// </summary>
     public enum EntryType
     {
+        /// <summary>A data value.</summary>
         DataItem,
+        /// <summary>A separator between data values.</summary>
         DataItemSeparator,
+        /// <summary>A line separator.</summary>
         LineSeparator,
+        /// <summary>The marker terminating the data section.</summary>
         EndOfData,
+        /// <summary>A byte that does not match a recognized entry type.</summary>
         Unknown
     }
 

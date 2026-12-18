@@ -11,7 +11,7 @@ namespace Px.Utils.IntegrationTest;
 
 internal sealed class PxLoader
 {
-    public static LoadedMatrix Load(string filePath, IMatrixMap? targetMap = null)
+    public static LoadedMatrix Load(string filePath, IMatrixMap? targetMap = null, int? chunkSize = null)
     {
         PxFileMetadataReader metadataReader = new();
         Encoding encoding;
@@ -34,7 +34,19 @@ internal sealed class PxLoader
         using (FileStream dataStream = File.OpenRead(filePath))
         using (PxFileStreamDataReader dataReader = new(dataStream))
         {
-            dataReader.ReadDoubleDataValues(values, 0, requestedMap, completeMap);
+            if (chunkSize is null)
+            {
+                dataReader.ReadDoubleDataValues(values, 0, requestedMap, completeMap);
+            }
+            else
+            {
+                int written = 0;
+                dataReader.ReadDoubleDataValuesInChunks(chunk =>
+                {
+                    chunk.CopyTo(values.AsMemory(written));
+                    written += chunk.Length;
+                }, requestedMap, completeMap, chunkSize.Value);
+            }
         }
 
         MatrixMetadata resultMetadata = targetMap is null ? metadata : metadata.GetTransform(requestedMap);

@@ -23,6 +23,7 @@ namespace Px.Utils.Models.Metadata.ExtensionMethods
         /// <summary>
         /// Try to get the content dimension from the metadata.
         /// </summary>
+        /// <param name="metadata">The metadata to search.</param>
         /// <param name="contentDimension"><see cref="ContentDimension"/> object representing the first dimension with type <see cref="Enums.DimensionType.Content"/>.</param>
         /// <returns>True if the content dimension is found in the metadata, false otherwise.</returns>
         public static bool TryGetContentDimension(this IReadOnlyMatrixMetadata metadata, [MaybeNullWhen(false)] out ContentDimension contentDimension)
@@ -45,6 +46,7 @@ namespace Px.Utils.Models.Metadata.ExtensionMethods
         /// <summary>
         /// Try to get the time dimension from the metadata.
         /// </summary>
+        /// <param name="metadata">The metadata to search.</param>
         /// <param name="timeDimension"><see cref="TimeDimension"/> object representing the first dimension with type <see cref="Enums.DimensionType.Time"/>.</param>
         /// <returns>True if the time dimension is found in the metadata, false otherwise.</returns>
         public static bool TryGetTimeDimension(this IReadOnlyMatrixMetadata metadata, [MaybeNullWhen(false)] out TimeDimension timeDimension)

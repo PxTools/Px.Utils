@@ -4,6 +4,12 @@ using System.Globalization;
 
 namespace Px.Utils.Validation.ContentValidation
 {
+    /// <summary>
+    /// Validates one structured metadata entry and returns feedback when it is invalid.
+    /// </summary>
+    /// <param name="entry">The metadata entry to validate.</param>
+    /// <param name="validator">The content validator providing configuration and validation state.</param>
+    /// <returns>Feedback for a detected issue, or <see langword="null"/> when the entry passes.</returns>
     public delegate ValidationFeedback? ContentValidationEntryValidator(ValidationStructuredEntry entry, ContentValidator validator);
     
     /// <summary>
@@ -11,6 +17,9 @@ namespace Px.Utils.Validation.ContentValidation
     /// </summary>
     public sealed partial class ContentValidator
     {
+        /// <summary>
+        /// Gets the default functions used to validate individual metadata entries.
+        /// </summary>
         public List<ContentValidationEntryValidator> DefaultContentValidationEntryFunctions { get; } = [
             ValidateUnexpectedSpecifiers,
             ValidateUnexpectedLanguageParams,
@@ -173,6 +182,7 @@ namespace Px.Utils.Validation.ContentValidation
 
         /// <summary>
         /// Validates that specifiers are defined properly in the Px file metadata entry.
+        /// TIMEVAL entries require a dimension specifier.
         /// Content dimension specifiers are allowed to be defined using only the first specifier at value level and are checked separately
         /// </summary>
         /// <param name="entry">Entry in the Px file metadata. Represented by a <see cref="ValidationStructuredEntry"/> object</param>
@@ -180,6 +190,18 @@ namespace Px.Utils.Validation.ContentValidation
         /// <returns>Key value pair containing information about the rule violation is returned if the entry's specifier is defined in an unexpected way</returns>
         public static ValidationFeedback? ValidateSpecifiers(ValidationStructuredEntry entry, ContentValidator validator)
         {
+            if (entry.Key.Keyword == validator.Conf.Tokens.KeyWords.TimeVal && entry.Key.FirstSpecifier is null)
+            {
+                KeyValuePair<int, int> feedbackIndexes = SyntaxValidationUtilityMethods.GetLineAndCharacterIndex(
+                    entry.KeyStartLineIndex,
+                    0,
+                    entry.LineChangeIndexes);
+
+                return new(new KeyValuePair<ValidationFeedbackKey, ValidationFeedbackValue>(
+                    new(ValidationFeedbackLevel.Error, ValidationFeedbackRule.RequiredSpecifierDefinitionMissing),
+                    new(validator._filename, feedbackIndexes.Key, feedbackIndexes.Value, entry.Key.Keyword)));
+            }
+
             ValidationFeedback feedbackItems = [];
             if ((entry.Key.FirstSpecifier is null && entry.Key.SecondSpecifier is null) || 
                 validator._dimensionValueNames is null)

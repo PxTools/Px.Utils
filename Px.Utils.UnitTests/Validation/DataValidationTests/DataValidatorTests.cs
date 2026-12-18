@@ -8,7 +8,7 @@ using Px.Utils.PxFile;
 namespace Px.Utils.UnitTests.Validation.DataValidationTests
 {
     [TestClass]
-    public class DataValidationTest
+    public class DataValidatorTests
     {
         public TestContext TestContext { get; set; }
 

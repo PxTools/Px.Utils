@@ -2,6 +2,8 @@
 
 > Machine-readable architecture index for AI coding agents. Read only the sub-file relevant to your task.
 
+Use these guides for current responsibilities, contracts, and operational constraints. Record significant choices, alternatives, and trade-offs in the [architecture decision records](adr.md) instead of expanding a guide with design history. Update a guide when its description of current behavior or structure changes.
+
 ## Sub-files
 
 | File | Scope | When to read |
@@ -13,3 +15,4 @@
 | [architecture.operations.md](architecture.operations.md) | Matrix aggregation and arithmetic extensions | Working on sum/multiply/divide or adding new operations |
 | [architecture.serializers.md](architecture.serializers.md) | JSON converters for model types | Working on JSON serialization/deserialization |
 | [architecture.testing.md](architecture.testing.md) | Unit tests, mocks, benchmarking CLI | Writing tests, finding test coverage, or running benchmarks |
+| [adr.md](adr.md) | Rationale and trade-offs for significant decisions | Making or reviewing architectural decisions |

@@ -11,7 +11,7 @@ using System.Globalization;
 namespace Px.Utils.UnitTests.Validation.ContentValidationTests
 {
     [TestClass]
-    public class ContentValidationTests
+    public class ContentValidatorTests
     {
         private static readonly string filename = "foo";
         private static readonly Encoding encoding = Encoding.UTF8;

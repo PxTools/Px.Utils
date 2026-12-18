@@ -170,6 +170,17 @@ namespace Px.Utils.UnitTests.BinaryData.ValueConverters
         }
 
         [TestMethod]
+        public void CreateBestCodecValueAdjacentToFloatValueReturnsDouble()
+        {
+            BinaryValueCodecSelector selector = new();
+            DoubleDataValue[] values = [new(Math.BitIncrement(1.5), DataValueType.Exists)];
+
+            selector.Process(values);
+
+            Assert.AreEqual(BinaryValueCodecType.DoubleCodec, selector.GetCodecType());
+        }
+
+        [TestMethod]
         public void ProcessTinyNonIntegerIsConsideredInteger()
         {
             BinaryValueCodecSelector selector = new();
@@ -273,6 +284,269 @@ namespace Px.Utils.UnitTests.BinaryData.ValueConverters
             selector.Process(chunk2);
             IBinaryValueCodec codec = selector.CreateCodec();
             Assert.IsInstanceOfType<DoubleCodec>(codec);
+        }
+
+        [TestMethod]
+        public void CreateBestCodecNonFloatExactIntegerThenFractionReturnsDouble()
+        {
+            BinaryValueCodecSelector selector = new();
+            DoubleDataValue[] integer = [new(16_777_217, DataValueType.Exists)];
+            DoubleDataValue[] fraction = [new(0.5, DataValueType.Exists)];
+
+            selector.Process(integer);
+            selector.Process(fraction);
+
+            Assert.AreEqual(BinaryValueCodecType.DoubleCodec, selector.GetCodecType());
+        }
+
+        [TestMethod]
+        public void CreateBestCodecFractionThenNonFloatExactIntegerReturnsDouble()
+        {
+            BinaryValueCodecSelector selector = new();
+            DoubleDataValue[] fraction = [new(0.5, DataValueType.Exists)];
+            DoubleDataValue[] integer = [new(16_777_217, DataValueType.Exists)];
+
+            selector.Process(fraction);
+            selector.Process(integer);
+
+            Assert.AreEqual(BinaryValueCodecType.DoubleCodec, selector.GetCodecType());
+        }
+
+        [TestMethod]
+        public void CreateBestCodecNonFloatExactIntegerAloneReturnsUInt32()
+        {
+            BinaryValueCodecSelector selector = new();
+            DoubleDataValue[] integer = [new(16_777_217, DataValueType.Exists)];
+
+            selector.Process(integer);
+
+            Assert.AreEqual(BinaryValueCodecType.UInt32Codec, selector.GetCodecType());
+        }
+
+        [TestMethod]
+        public void FloatSentinelValuesSelectDoubleToPreserveValues()
+        {
+            BinaryValueCodecSelector selector = new();
+            DoubleDataValue[] input =
+            [
+                new(float.Epsilon, DataValueType.Exists),
+                new(2 * (double)float.Epsilon, DataValueType.Exists),
+                new(7 * (double)float.Epsilon, DataValueType.Exists),
+                new(0.5, DataValueType.Exists)
+            ];
+
+            selector.Process(input);
+
+            Assert.AreEqual(BinaryValueCodecType.DoubleCodec, selector.GetCodecType());
+            IBinaryValueCodec codec = selector.CreateCodec();
+            using MemoryStream stream = new();
+            codec.Write(input, stream);
+
+            DoubleDataValue[] output = new DoubleDataValue[input.Length];
+            codec.Read(stream.ToArray(), output);
+
+            for (int i = 0; i < input.Length; i++)
+            {
+                Assert.AreEqual(DataValueType.Exists, output[i].Type);
+                Assert.AreEqual(input[i].UnsafeValue, output[i].UnsafeValue);
+            }
+        }
+
+        [TestMethod]
+        public void DoubleCodecMapsExistingValueInSentinelRangeToCanNotRepresent()
+        {
+            DoubleDataValue[] input =
+            [
+                new(double.Epsilon, DataValueType.Exists),
+                new(7 * double.Epsilon, DataValueType.Exists),
+                new(8 * double.Epsilon, DataValueType.Exists),
+                new(16_777_217, DataValueType.Exists),
+                new(0.5, DataValueType.Exists),
+                new(0, DataValueType.Missing)
+            ];
+            BinaryValueCodecSelector selector = new();
+            selector.Process(input);
+            Assert.AreEqual(BinaryValueCodecType.DoubleCodec, selector.GetCodecType());
+
+            IBinaryValueCodec codec = selector.CreateCodec();
+            using MemoryStream stream = new();
+            codec.Write(input, stream);
+
+            DoubleDataValue[] output = new DoubleDataValue[input.Length];
+            codec.Read(stream.ToArray(), output);
+
+            Assert.AreEqual(DataValueType.CanNotRepresent, output[0].Type);
+            Assert.AreEqual(DataValueType.CanNotRepresent, output[1].Type);
+            Assert.AreEqual(DataValueType.Exists, output[2].Type);
+            Assert.AreEqual(input[2].UnsafeValue, output[2].UnsafeValue);
+            Assert.AreEqual(DataValueType.Exists, output[3].Type);
+            Assert.AreEqual(input[3].UnsafeValue, output[3].UnsafeValue);
+            Assert.AreEqual(DataValueType.Exists, output[4].Type);
+            Assert.AreEqual(input[4].UnsafeValue, output[4].UnsafeValue);
+            Assert.AreEqual(DataValueType.Missing, output[5].Type);
+        }
+
+        [TestMethod]
+        public void SelectedCodecsRoundTripValuesAndDataValueTypes()
+        {
+            (BinaryValueCodecType CodecType, double[] Values)[] cases =
+            [
+                (BinaryValueCodecType.UInt16Codec, [0, UInt16Codec.SentinelStart - 1]),
+                (BinaryValueCodecType.Int16Codec, [short.MinValue, -1, Int16Codec.SentinelStart - 1]),
+                (BinaryValueCodecType.UInt24Codec, [UInt16Codec.SentinelStart, UInt24Codec.SentinelStart - 1]),
+                (BinaryValueCodecType.Int24Codec, [-8388608, -1, Int24Codec.SentinelStart - 1]),
+                (BinaryValueCodecType.UInt32Codec, [20_000_000, UInt32Codec.SentinelStart - 1]),
+                (BinaryValueCodecType.Int32Codec, [-9_000_000, Int32Codec.SentinelStart - 1]),
+                (BinaryValueCodecType.FloatCodec, [0.5, 2.25]),
+                (BinaryValueCodecType.DoubleCodec, [Math.PI])
+            ];
+
+            foreach ((BinaryValueCodecType codecType, double[] values) in cases)
+            {
+                AssertSelectedCodecRoundTrips(codecType, values);
+            }
+        }
+
+        [TestMethod]
+        public void ValueThatRoundsIntoUInt16SentinelPromotesToUInt24()
+        {
+            AssertSelectedCodecRoundTrips(
+                BinaryValueCodecType.UInt24Codec,
+                [Math.BitDecrement((double)UInt16Codec.SentinelStart)]);
+        }
+
+        [TestMethod]
+        public void UInt32LastOrdinaryValueSelectsUInt32()
+        {
+            AssertSelectedCodecRoundTrips(
+                BinaryValueCodecType.UInt32Codec,
+                [UInt32Codec.SentinelStart - 1]);
+        }
+
+        [TestMethod]
+        public void UInt32FirstReservedValueSelectsDouble()
+        {
+            AssertSelectedCodecRoundTrips(
+                BinaryValueCodecType.DoubleCodec,
+                [UInt32Codec.SentinelStart]);
+        }
+
+        [TestMethod]
+        public void Int32MinimumValueSelectsInt32()
+        {
+            AssertSelectedCodecRoundTrips(
+                BinaryValueCodecType.Int32Codec,
+                [int.MinValue, -1]);
+        }
+
+        [TestMethod]
+        public void ValueBelowInt32MinimumSelectsDouble()
+        {
+            AssertSelectedCodecRoundTrips(
+                BinaryValueCodecType.DoubleCodec,
+                [-2_147_483_649, -1]);
+        }
+
+        [TestMethod]
+        public void Int32FirstReservedValueWithNegativeValueSelectsDouble()
+        {
+            AssertSelectedCodecRoundTrips(
+                BinaryValueCodecType.DoubleCodec,
+                [-1, Int32Codec.SentinelStart]);
+        }
+
+        [TestMethod]
+        public void MixedSignValuesBeyondInt32RangeSelectDouble()
+        {
+            AssertSelectedCodecRoundTrips(BinaryValueCodecType.DoubleCodec, [-1, 3_000_000_000]);
+        }
+
+        [TestMethod]
+        public void CodecSelectionIsConsistentAcrossProcessBatchSplits()
+        {
+            (BinaryValueCodecType CodecType, double[] Values)[] cases =
+            [
+                (BinaryValueCodecType.DoubleCodec, [0.5, 16_777_217]),
+                (BinaryValueCodecType.DoubleCodec, [-1, 3_000_000_000]),
+                (BinaryValueCodecType.UInt24Codec, [Math.BitDecrement((double)UInt16Codec.SentinelStart)]),
+                (BinaryValueCodecType.FloatCodec, [1, 2, 3.5])
+            ];
+            DoubleDataValue[] missingOnly = [new(0, DataValueType.Missing)];
+
+            foreach ((BinaryValueCodecType expected, double[] values) in cases)
+            {
+                DoubleDataValue[] input = values
+                    .Select(value => new DoubleDataValue(value, DataValueType.Exists))
+                    .ToArray();
+
+                BinaryValueCodecSelector singleBatch = new();
+                singleBatch.Process(input);
+                Assert.AreEqual(expected, singleBatch.GetCodecType());
+
+                for (int split = 0; split <= input.Length; split++)
+                {
+                    BinaryValueCodecSelector splitBatches = new();
+                    splitBatches.Process(ReadOnlySpan<DoubleDataValue>.Empty);
+                    splitBatches.Process(missingOnly);
+                    splitBatches.Process(input.AsSpan(0, split));
+                    splitBatches.Process(ReadOnlySpan<DoubleDataValue>.Empty);
+                    splitBatches.Process(input.AsSpan(split));
+
+                    Assert.AreEqual(expected, splitBatches.GetCodecType());
+                }
+            }
+        }
+
+        private static void AssertSelectedCodecRoundTrips(BinaryValueCodecType expectedCodecType, double[] values)
+        {
+            DoubleDataValue[] input = new DoubleDataValue[values.Length + 2];
+            for (int i = 0; i < values.Length; i++)
+            {
+                input[i] = new DoubleDataValue(values[i], DataValueType.Exists);
+            }
+            input[^2] = new DoubleDataValue(0, DataValueType.Missing);
+            input[^1] = new DoubleDataValue(0, DataValueType.Confidential);
+
+            BinaryValueCodecSelector selector = new();
+            selector.Process(input);
+            Assert.AreEqual(expectedCodecType, selector.GetCodecType());
+
+            IBinaryValueCodec codec = selector.CreateCodec();
+            using MemoryStream stream = new();
+            codec.Write(input, stream);
+
+            DoubleDataValue[] output = new DoubleDataValue[input.Length];
+            codec.Read(stream.ToArray(), output);
+
+            for (int i = 0; i < input.Length; i++)
+            {
+                Assert.AreEqual(input[i].Type, output[i].Type, $"Data value type at index {i}");
+                if (input[i].Type != DataValueType.Exists)
+                {
+                    continue;
+                }
+
+                double expectedValue = input[i].UnsafeValue;
+                if (IsIntegerCodec(expectedCodecType))
+                {
+                    expectedValue = Math.Round(expectedValue);
+                    Assert.IsTrue(
+                        Math.Abs(input[i].UnsafeValue - expectedValue) < BinaryValueCodecSelector.IntegerThreshold,
+                        $"Input at index {i} must be within the integer threshold to allow rounding.");
+                }
+
+                Assert.AreEqual(expectedValue, output[i].UnsafeValue, $"Value at index {i}");
+            }
+        }
+
+        private static bool IsIntegerCodec(BinaryValueCodecType codecType)
+        {
+            return codecType is BinaryValueCodecType.UInt16Codec
+                or BinaryValueCodecType.Int16Codec
+                or BinaryValueCodecType.UInt24Codec
+                or BinaryValueCodecType.Int24Codec
+                or BinaryValueCodecType.UInt32Codec
+                or BinaryValueCodecType.Int32Codec;
         }
     }
 }

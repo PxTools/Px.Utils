@@ -12,7 +12,14 @@ namespace Px.Utils.Models.Metadata.MetaProperties
     [JsonConverter(typeof(MetaPropertyConverter))]
     public class MultilanguageStringListProperty(List<MultilanguageString> values) : MetaProperty()
     {
+        /// <summary>
+        /// Gets the property's translated string values.
+        /// </summary>
         public IReadOnlyList<MultilanguageString> Value { get; private set; } = values;
+
+        /// <summary>
+        /// Gets the metadata property type.
+        /// </summary>
         public override MetaPropertyType Type => MetaPropertyType.MultilanguageTextArray;
     }
 }

@@ -5,7 +5,7 @@ using System.Text;
 namespace Px.Utils.UnitTests.Validation.DataValidationTests
 {
     [TestClass]
-    public class DataStructureValidatorTest
+    public class DataStructureValidatorTests
     {
         [TestMethod]
         [DataRow([EntryType.DataItem])]
