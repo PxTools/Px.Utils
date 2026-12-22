@@ -38,6 +38,11 @@ Both `STUB` and `HEADING` entries are required for every language. A missing dim
 
 Dimension type validation uses `PxFileConfiguration.TokenDefinitions.VariableTypeTokens`. The first configured token for each dimension type is treated as the recommended primary value, while additional configured tokens are accepted as aliases and reported as warnings.
 
+Keywords in `DateTimeKeywords` require a single quoted timestamp in the
+[configured format](architecture.overview.md#configuration); other values produce
+`UnmatchingValueType` errors. `LAST-UPDATED` requires a timestamp regardless of
+that array.
+
 `TIMEVAL` entries require a dimension specifier, interval-appropriate codes, and digit-only range endpoints. Short-form ranges must include every consecutive time code between their inclusive endpoints; when codes are absent, default-language values are checked. Invalid formats prevent the continuity check, but detected invalid or out-of-range codes are still reported. Full timestamp lists are not subject to range-completeness checks. See [the PX specification](PXFILE_SPECIFICATION.md#timeval) for formats.
 
 ### DataValidator

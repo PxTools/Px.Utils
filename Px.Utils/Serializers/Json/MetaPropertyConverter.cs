@@ -63,6 +63,9 @@ namespace Px.Utils.Serializers.Json
                 case MetaPropertyType.Boolean:
                     bool booleanValue = root.GetProperty(valuePropertyName, options).GetBoolean();
                     return new BooleanProperty(booleanValue);
+                case MetaPropertyType.DateTime:
+                    DateTime dateTimeValue = root.GetProperty(valuePropertyName, options).GetDateTime();
+                    return new DateTimeProperty(dateTimeValue);
                 case MetaPropertyType.TextArray:
                     List<string> strings = root.GetProperty(valuePropertyName, options)
                         .Deserialize<List<string>>(options) ?? throw new JsonException("Error reading string list property, property named value not found.");
@@ -111,6 +114,9 @@ namespace Px.Utils.Serializers.Json
                     break;
                 case BooleanProperty booleanProperty:
                     JsonSerializer.Serialize(writer, booleanProperty.Value, options);
+                    break;
+                case DateTimeProperty dateTimeProperty:
+                    JsonSerializer.Serialize(writer, dateTimeProperty.Value, options);
                     break;
                 default:
                     throw new NotSupportedException($"MetaProperty of type {value.Type} is not supported.");

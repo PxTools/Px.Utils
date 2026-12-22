@@ -296,7 +296,8 @@ namespace Px.Utils.Validation.ContentValidation
 
             string[] dateTimeTypes =
                 [
-                    validator.Conf.Tokens.KeyWords.LastUpdated
+                    validator.Conf.Tokens.KeyWords.LastUpdated,
+                    .. validator.Conf.DateTimeKeywords
                 ];
 
             string[] numberTypes =

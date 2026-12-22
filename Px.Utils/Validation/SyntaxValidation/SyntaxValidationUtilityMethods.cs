@@ -564,10 +564,10 @@ namespace Px.Utils.Validation.SyntaxValidation
 
         private static bool IsDateTimeFormat(string input, PxFileConfiguration conf)
         {
-            if (!IsStringFormat(input, conf.Symbols.Key.StringDelimeter)) return false;
+            if (input.Length < 2 || !IsStringFormat(input, conf.Symbols.Value.StringDelimeter)) return false;
 
             return DateTime.TryParseExact(
-                input.Trim(conf.Symbols.Key.StringDelimeter),
+                input.AsSpan(1, input.Length - 2),
                 conf.Symbols.Value.DateTimeFormat,
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out _);

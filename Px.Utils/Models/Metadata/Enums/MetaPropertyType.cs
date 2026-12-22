@@ -20,5 +20,7 @@ namespace Px.Utils.Models.Metadata.Enums
         TextArray,
         /// <summary>A list of strings translated into multiple languages.</summary>
         MultilanguageTextArray,
+        /// <summary>A date and time value.</summary>
+        DateTime,
     }
 }

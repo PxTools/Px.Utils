@@ -400,6 +400,11 @@ namespace Px.Utils.PxFile
                         typeDictionary[entry.Key] = entry.Value;
                     }
 
+                    foreach (string keyword in conf.DateTimeKeywords)
+                    {
+                        typeDictionary[keyword] = MetaPropertyType.DateTime;
+                    }
+
                     return typeDictionary;
                 }
             }
@@ -422,6 +427,12 @@ namespace Px.Utils.PxFile
         public TokenDefinitions Tokens { get; set; }
         /// <summary>Gets or sets the content metadata configuration.</summary>
         public ContentConfiguration Content { get; set; }
+
+        /// <summary>
+        /// Gets or sets keywords whose metadata values are parsed as dates and times using
+        /// <see cref="SymbolDefinitions.ValueSymbols.DateTimeFormat"/>. Empty by default.
+        /// </summary>
+        public string[] DateTimeKeywords { get; set; } = [];
 
         private PxFileConfiguration()
         {

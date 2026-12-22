@@ -17,6 +17,138 @@ namespace Px.Utils.UnitTests.Validation.PxFileValidationTests
     [TestClass]
     public class PxFileValidatorTests
     {
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public async Task ValidateAndBuildWithConfiguredDateTimeKeywordsSucceeds(bool asynchronous)
+        {
+            PxFileConfiguration conf = PxFileConfiguration.Default;
+            conf.DateTimeKeywords = ["LAST-UPDATED", "CREATION-DATE", "NEXT-UPDATE"];
+            string source = PxFileFixtures.MINIMAL_PX_FILE.Replace("DATA=",
+                "LAST-UPDATED=\"20240229 09:30\";\r\nCREATION-DATE=\"20240228 08:15\";\r\nDATA=");
+            using MemoryStream validationStream = new(Encoding.UTF8.GetBytes(source));
+            PxFileValidator validator = new(conf);
+            ValidationResult result = asynchronous
+                ? await validator.ValidateAsync(validationStream, "dates.px", Encoding.UTF8)
+                : validator.Validate(validationStream, "dates.px", Encoding.UTF8);
+            Assert.DoesNotContain(key => key.Level == ValidationFeedbackLevel.Error, result.FeedbackItems.Keys,
+                string.Join(", ", result.FeedbackItems.Keys.Select(key => key.Rule)));
+
+            using MemoryStream metadataStream = new(Encoding.UTF8.GetBytes(source));
+            PxFileMetadataReader reader = new(conf);
+            MatrixMetadataBuilder builder = new(conf);
+            MatrixMetadata metadata = asynchronous
+                ? await builder.BuildAsync(reader.ReadMetadataAsync(metadataStream, Encoding.UTF8))
+                : builder.Build(reader.ReadMetadata(metadataStream, Encoding.UTF8));
+
+            Assert.AreEqual(new DateTime(2024, 2, 29, 9, 30, 0),
+                ((DateTimeProperty)metadata.AdditionalProperties["LAST-UPDATED"]).Value);
+            Assert.AreEqual(new DateTime(2024, 2, 28, 8, 15, 0),
+                ((DateTimeProperty)metadata.AdditionalProperties["CREATION-DATE"]).Value);
+            Assert.AreEqual(new DateTime(2024, 2, 1, 8, 0, 0),
+                ((DateTimeProperty)metadata.AdditionalProperties["NEXT-UPDATE"]).Value);
+            ContentDimension content = metadata.Dimensions.OfType<ContentDimension>().Single();
+            Assert.AreEqual(new DateTime(2023, 11, 1, 8, 0, 0), content.Values[0].LastUpdated);
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public async Task ValidateAndBuildWithConfiguredDateTimeFormatUsesThatFormat(bool asynchronous)
+        {
+            PxFileConfiguration conf = PxFileConfiguration.Default;
+            conf.DateTimeKeywords = ["CREATION-DATE"];
+            conf.Symbols.Value.DateTimeFormat = "yyyy-MM-dd HH:mm:ss";
+            string validSource = PxFileFixtures.MINIMAL_PX_FILE.Replace("DATA=",
+                "CREATION-DATE=\"2024-02-29 09:30:45\";\r\nDATA=");
+
+            using (MemoryStream validValidationStream = new(Encoding.UTF8.GetBytes(validSource)))
+            {
+                PxFileValidator validator = new(conf);
+                ValidationResult validResult = asynchronous
+                    ? await validator.ValidateAsync(validValidationStream, "dates.px", Encoding.UTF8)
+                    : validator.Validate(validValidationStream, "dates.px", Encoding.UTF8);
+
+                Assert.DoesNotContain(key => key.Level == ValidationFeedbackLevel.Error, validResult.FeedbackItems.Keys,
+                    string.Join(", ", validResult.FeedbackItems.Keys.Select(key => key.Rule)));
+            }
+
+            using (MemoryStream validMetadataStream = new(Encoding.UTF8.GetBytes(validSource)))
+            {
+                PxFileMetadataReader reader = new(conf);
+                MatrixMetadataBuilder builder = new(conf);
+                MatrixMetadata metadata = asynchronous
+                    ? await builder.BuildAsync(reader.ReadMetadataAsync(validMetadataStream, Encoding.UTF8))
+                    : builder.Build(reader.ReadMetadata(validMetadataStream, Encoding.UTF8));
+
+                Assert.AreEqual(new DateTime(2024, 2, 29, 9, 30, 45),
+                    ((DateTimeProperty)metadata.AdditionalProperties["CREATION-DATE"]).Value);
+            }
+
+            string invalidSource = PxFileFixtures.MINIMAL_PX_FILE.Replace("DATA=",
+                "CREATION-DATE=\"20240229 09:30\";\r\nDATA=");
+            using MemoryStream invalidValidationStream = new(Encoding.UTF8.GetBytes(invalidSource));
+            PxFileValidator invalidValidator = new(conf);
+            ValidationResult invalidResult = asynchronous
+                ? await invalidValidator.ValidateAsync(invalidValidationStream, "dates.px", Encoding.UTF8)
+                : invalidValidator.Validate(invalidValidationStream, "dates.px", Encoding.UTF8);
+
+            Assert.IsTrue(invalidResult.FeedbackItems.ContainsKey(
+                new(ValidationFeedbackLevel.Error, ValidationFeedbackRule.UnmatchingValueType)));
+        }
+
+        [TestMethod]
+        [DataRow("LAST-UPDATED", "\"20230229 09:30\"")]
+        [DataRow("CREATION-DATE", "\"20241301 09:30\"")]
+        [DataRow("NEXT-UPDATE", "\"20240229 24:00\"")]
+        [DataRow("CREATION-DATE", "\"2024-02-29 09:30\"")]
+        [DataRow("CREATION-DATE", "\"20240229\"")]
+        [DataRow("CREATION-DATE", "\"20240229 09:30:00\"")]
+        [DataRow("CREATION-DATE", "\"\"\"20240229 09:30\"\"\"")]
+        [DataRow("CREATION-DATE", "\"\"")]
+        [DataRow("CREATION-DATE", "20240229")]
+        [DataRow("CREATION-DATE", "YES")]
+        [DataRow("CREATION-DATE", "\"20240229 09:30\",\"20240301 09:30\"")]
+        [DataRow("CREATION-DATE[fi](\"Vuosi\",\"2015\")", "\"not a timestamp\"")]
+        public async Task ValidateWithInvalidConfiguredDateTimeReturnsError(string key, string value)
+        {
+            PxFileConfiguration conf = PxFileConfiguration.Default;
+            conf.DateTimeKeywords = ["LAST-UPDATED", "CREATION-DATE", "NEXT-UPDATE"];
+            string source = PxFileFixtures.MINIMAL_PX_FILE
+                .Replace("NEXT-UPDATE=\"20240201 08:00\";", string.Empty)
+                .Replace("DATA=", $"{key}={value};\r\nDATA=");
+
+            foreach (bool asynchronous in new[] { false, true })
+            {
+                using MemoryStream stream = new(Encoding.UTF8.GetBytes(source));
+                PxFileValidator validator = new(conf);
+                ValidationResult result = asynchronous
+                    ? await validator.ValidateAsync(stream, "dates.px", Encoding.UTF8)
+                    : validator.Validate(stream, "dates.px", Encoding.UTF8);
+
+                Assert.IsTrue(result.FeedbackItems.ContainsKey(
+                    new(ValidationFeedbackLevel.Error, ValidationFeedbackRule.UnmatchingValueType)));
+            }
+        }
+
+        [TestMethod]
+        public async Task ValidateWithoutConfiguredDateTimeKeywordsAcceptsCustomDateText()
+        {
+            string source = PxFileFixtures.MINIMAL_PX_FILE
+                .Replace("NEXT-UPDATE=\"20240201 08:00\";", "NEXT-UPDATE=\"not scheduled\";")
+                .Replace("DATA=", "CREATION-DATE=\"unknown\";\r\nDATA=");
+            using MemoryStream validationStream = new(Encoding.UTF8.GetBytes(source));
+
+            ValidationResult result = await new PxFileValidator().ValidateAsync(validationStream, "dates.px", Encoding.UTF8);
+
+            Assert.DoesNotContain(key => key.Level == ValidationFeedbackLevel.Error, result.FeedbackItems.Keys);
+            using MemoryStream metadataStream = new(Encoding.UTF8.GetBytes(source));
+            MatrixMetadata metadata = new MatrixMetadataBuilder().Build(
+                new PxFileMetadataReader().ReadMetadata(metadataStream, Encoding.UTF8));
+            Assert.AreEqual("not scheduled", ((StringProperty)metadata.AdditionalProperties["NEXT-UPDATE"]).Value);
+            Assert.AreEqual("unknown", ((StringProperty)metadata.AdditionalProperties["CREATION-DATE"]).Value);
+        }
+
         private static string TimeRangeFile(string timeVal, string[] codes, string[]? values = null, bool includeCodes = true)
         {
             values ??= codes;

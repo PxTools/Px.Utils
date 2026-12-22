@@ -35,6 +35,7 @@ Abstract base: `MetaProperty` (`MetaPropertyType` enum).
 | `StringProperty` | `string` |
 | `NumericProperty` | `decimal` |
 | `BooleanProperty` | `bool` |
+| `DateTimeProperty` | `DateTime` |
 | `StringListProperty` | `IReadOnlyList<string>` |
 | `MultilanguageStringProperty` | `MultilanguageString` |
 | `MultilanguageStringListProperty` | `IReadOnlyList<MultilanguageString>` |
