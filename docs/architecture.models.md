@@ -70,12 +70,6 @@ the validation pipeline rather than the builder.
 
 `VARIABLE-TYPE` token mappings are configurable through `PxFileConfiguration`; defaults and configuration details are listed in the [overview](architecture.overview.md#configuration).
 
-`DateTimeKeywords` mappings produce `DateTimeProperty` additional properties and
-override `Content.EntryTypes.PropertyTypeDefinitions`. Parsing uses invariant
-culture and unspecified kind; content dimension values retain their dedicated
-`LastUpdated` field. See the [configuration overview](architecture.overview.md#configuration)
-for settings and defaults.
-
 ## Extension Methods
 
 | File | Purpose |
