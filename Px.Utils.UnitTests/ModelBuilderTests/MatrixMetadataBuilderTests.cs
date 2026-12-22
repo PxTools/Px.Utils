@@ -50,6 +50,70 @@ namespace Px.Utils.UnitTests.ModelBuilderTests
         }
 
         [TestMethod]
+        [DataRow("LAST-UPDATED")]
+        [DataRow("CREATION-DATE")]
+        [DataRow("NEXT-UPDATE")]
+        public void BuildWithConfiguredDateTimeKeywordsConvertsAdditionalPropertiesAtEveryLevel(string keyword)
+        {
+            PxFileConfiguration conf = PxFileConfiguration.Default;
+            conf.DateTimeKeywords = ["LAST-UPDATED", "CREATION-DATE", "NEXT-UPDATE"];
+            conf.Content.EntryTypes.PropertyTypeDefinitions[keyword] = MetaPropertyType.Text;
+            Dictionary<string, string> entries = new(PxFileMetaEntries_Robust_1_Language.Entries)
+            {
+                [keyword] = "\"20240229 09:30\"",
+                [$"{keyword}(\"Vuosi\")"] = "\"20240229 09:30\"",
+                [$"{keyword}(\"Vuosi\",\"2015\")"] = "\"20240229 09:30\""
+            };
+
+            MatrixMetadata metadata = new MatrixMetadataBuilder(conf).Build(entries);
+            Dimension time = metadata.Dimensions.Single(d => d.Code == "Vuosi");
+            MetaProperty[] properties =
+            [
+                metadata.AdditionalProperties[keyword],
+                time.AdditionalProperties[keyword],
+                time.Values[0].AdditionalProperties[keyword]
+            ];
+            foreach (MetaProperty property in properties)
+            {
+                Assert.IsInstanceOfType<DateTimeProperty>(property);
+                DateTime value = ((DateTimeProperty)property).Value;
+                Assert.AreEqual(new DateTime(2024, 2, 29, 9, 30, 0), value);
+                Assert.AreEqual(DateTimeKind.Unspecified, value.Kind);
+            }
+        }
+
+        [TestMethod]
+        public void BuildWithConfiguredDateTimeFormatUsesThatFormat()
+        {
+            PxFileConfiguration conf = PxFileConfiguration.Default;
+            conf.DateTimeKeywords = ["CREATION-DATE"];
+            conf.Symbols.Value.DateTimeFormat = "yyyy-MM-dd HH:mm:ss";
+            Dictionary<string, string> entries = new(PxFileMetaEntries_Robust_1_Language.Entries)
+            {
+                ["CREATION-DATE"] = "\"2024-02-29 09:30:45\""
+            };
+
+            MatrixMetadata metadata = new MatrixMetadataBuilder(conf).Build(entries);
+
+            Assert.AreEqual(new DateTime(2024, 2, 29, 9, 30, 45),
+                ((DateTimeProperty)metadata.AdditionalProperties["CREATION-DATE"]).Value);
+            Assert.IsInstanceOfType<StringProperty>(metadata.AdditionalProperties["NEXT-UPDATE"]);
+        }
+
+        [TestMethod]
+        public void BuildWithInvalidConfiguredDateTimeThrowsFormatException()
+        {
+            PxFileConfiguration conf = PxFileConfiguration.Default;
+            conf.DateTimeKeywords = ["CREATION-DATE"];
+            Dictionary<string, string> entries = new(PxFileMetaEntries_Robust_1_Language.Entries)
+            {
+                ["CREATION-DATE"] = "\"20230229 09:30\""
+            };
+
+            Assert.ThrowsExactly<FormatException>(() => new MatrixMetadataBuilder(conf).Build(entries));
+        }
+
+        [TestMethod]
         public void MultiLangTableLevelMetaLanguageTests()
         {
             Assert.AreEqual("fi", Actual_3Lang.DefaultLanguage);
@@ -403,6 +467,26 @@ namespace Px.Utils.UnitTests.ModelBuilderTests
         #endregion
 
         #region Time Dimension Tests
+
+        [TestMethod]
+        [DataRow("TLIST(A1,\"2015-2022\")", '-', "2015-2022")]
+        [DataRow("TLIST(A1,\"2015\"-\"2022\")", '-', "2015-2022")]
+        [DataRow("TLIST(A1,\"2015\" ~ \"2022\")", '~', "2015~2022")]
+        public void BuildTimeRangeStoresNormalizedRange(string timeVal, char separator, string expected)
+        {
+            List<KeyValuePair<string, string>> entries = [.. PxFileMetaEntries_Robust_1_Language_With_Range_Time_Dimension.Entries
+                .Select(entry => entry.Key == "TIMEVAL(\"Vuosi\")"
+                    ? new KeyValuePair<string, string>(entry.Key, timeVal)
+                    : entry)];
+            PxFileConfiguration conf = PxFileConfiguration.Default;
+            conf.Symbols.Value.TimeSeriesLimitsSeparator = separator;
+            MatrixMetadata metadata = new MatrixMetadataBuilder(conf).Build(entries);
+            TimeDimension time = metadata.Dimensions.OfType<TimeDimension>().Single();
+
+            Assert.AreEqual(TimeDimensionInterval.Year, time.Interval);
+            Assert.IsInstanceOfType<StringProperty>(time.AdditionalProperties["TIMEVAL"]);
+            Assert.AreEqual(expected, ((StringProperty)time.AdditionalProperties["TIMEVAL"]).Value);
+        }
 
         [TestMethod]
         public void MultiLangTimeDimensionBuildTest()

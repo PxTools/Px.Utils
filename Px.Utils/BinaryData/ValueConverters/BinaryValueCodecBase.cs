@@ -32,13 +32,7 @@ namespace Px.Utils.BinaryData.ValueConverters
                 {
                     int elements = Math.Min(count - i, maxElems);
                     int totalBytes = elements * byteCount;
-                    Span<byte> span = buffer.AsSpan(0, totalBytes);
-
-                    for (int j = 0; j < elements; j++)
-                    {
-                        WriteEncodedValue(span, j * byteCount, input[i + j]);
-                    }
-
+                    Encode(input.Slice(i, elements), buffer.AsSpan(0, totalBytes));
                     output.Write(buffer, 0, totalBytes);
                     i += elements;
                 }
@@ -46,6 +40,44 @@ namespace Px.Utils.BinaryData.ValueConverters
             finally
             {
                 ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+
+        /// <summary>Encodes values and writes them asynchronously to the destination stream.</summary>
+        /// <param name="input">The values to encode.</param>
+        /// <param name="output">The destination stream.</param>
+        /// <param name="cancellationToken">A token that can cancel the write.</param>
+        public async ValueTask WriteAsync(ReadOnlyMemory<DoubleDataValue> input, Stream output, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(output);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (input.IsEmpty) return;
+
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(_bufferBytes);
+            try
+            {
+                int maxElements = buffer.Length / byteCount;
+                while (!input.IsEmpty)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    int elements = Math.Min(input.Length, maxElements);
+                    Memory<byte> encoded = buffer.AsMemory(0, elements * byteCount);
+                    Encode(input.Span[..elements], encoded.Span);
+                    await output.WriteAsync(encoded, cancellationToken).ConfigureAwait(false);
+                    input = input[elements..];
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+
+        private void Encode(ReadOnlySpan<DoubleDataValue> input, Span<byte> output)
+        {
+            for (int i = 0; i < input.Length; i++)
+            {
+                WriteEncodedValue(output, i * byteCount, input[i]);
             }
         }
 

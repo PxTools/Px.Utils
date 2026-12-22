@@ -631,6 +631,8 @@ namespace Px.Utils.ModelBuilders
                     return new BooleanProperty(read[keys[0]] == _conf.Tokens.Booleans.Yes);
                 case MetaPropertyType.Numeric:
                     return new NumericProperty(double.Parse(read[keys[0]], CultureInfo.InvariantCulture));
+                case MetaPropertyType.DateTime:
+                    return new DateTimeProperty(read[keys[0]].AsDatetime(stringDelimeter, _conf.Symbols.Value.DateTimeFormat));
                 default:
                     throw new ArgumentException($"Unsupported MetaValueType: {type}");
             }

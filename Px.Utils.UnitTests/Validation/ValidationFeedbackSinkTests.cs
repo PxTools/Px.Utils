@@ -20,8 +20,10 @@ namespace Px.Utils.UnitTests.Validation
             List<ValidationFeedbackValue> values = feedback[key];
 
             Assert.HasCount(2, values);
-            Assert.Contains("Original information.", values[1].AdditionalInfo);
-            Assert.Contains("Feedback limit of 2 instances", values[1].AdditionalInfo);
+            string? additionalInfo = values[1].AdditionalInfo;
+            Assert.IsNotNull(additionalInfo);
+            Assert.Contains("Original information.", additionalInfo);
+            Assert.Contains("Feedback limit of 2 instances", additionalInfo);
         }
 
         [TestMethod]

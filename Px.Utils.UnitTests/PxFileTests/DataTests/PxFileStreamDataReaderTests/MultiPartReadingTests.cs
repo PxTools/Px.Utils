@@ -9,6 +9,8 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
     [TestClass]
     public class MultiPartReadingTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public void ReadDoubleDataValuesOneRowAtTimeReturnsCorrectDoubleDataValues()
         {
@@ -223,7 +225,7 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
             ]);
 
             double[] expected0 = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
-            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap0, testMeta);
+            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap0, testMeta, TestContext.CancellationToken);
             CollectionAssert.AreEqual(expected0, targetBuffer.Select(v => v.UnsafeValue).ToArray());
 
             MatrixMap targetMap1 = new(
@@ -234,7 +236,7 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
             ]);
 
             double[] expected1 = [10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0];
-            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap1, testMeta);
+            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap1, testMeta, TestContext.CancellationToken);
             CollectionAssert.AreEqual(expected1, targetBuffer.Select(v => v.UnsafeValue).ToArray());
         }
 
@@ -258,7 +260,7 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
                 new DimensionMap("var2", ["var2_val0", "var2_val1", "var2_val2", "var2_val3", "var2_val4"])
             ]);
             double[] expected0 = [0.0, 1.0, 2.0, 3.0, 4.0];
-            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap0, testMeta);
+            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap0, testMeta, TestContext.CancellationToken);
             CollectionAssert.AreEqual(expected0, targetBuffer.Select(v => v.UnsafeValue).ToArray());
 
             MatrixMap targetMap1 = new(
@@ -269,7 +271,7 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
             ]);
 
             double[] expected1 = [5.0, 6.0, 7.0, 8.0, 9.0];
-            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap1, testMeta);
+            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap1, testMeta, TestContext.CancellationToken);
             CollectionAssert.AreEqual(expected1, targetBuffer.Select(v => v.UnsafeValue).ToArray());
 
             MatrixMap targetMap2 = new(
@@ -280,7 +282,7 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
             ]);
 
             double[] expected2 = [10.0, 11.0, 12.0, 13.0, 14.0];
-            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap2, testMeta);
+            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap2, testMeta, TestContext.CancellationToken);
             CollectionAssert.AreEqual(expected2, targetBuffer.Select(v => v.UnsafeValue).ToArray());
 
             MatrixMap targetMap3 = new(
@@ -291,7 +293,7 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
             ]);
 
             double[] expected3 = [15.0, 16.0, 17.0, 18.0, 19.0];
-            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap3, testMeta);
+            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap3, testMeta, TestContext.CancellationToken);
             CollectionAssert.AreEqual(expected3, targetBuffer.Select(v => v.UnsafeValue).ToArray());
         }
 
@@ -314,7 +316,7 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
                 new DimensionMap("var1", ["var1_val0"]),
                 new DimensionMap("var2", ["var2_val0"])
             ]);
-            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap0, testMeta);
+            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap0, testMeta, TestContext.CancellationToken);
             Assert.AreEqual(0.0, targetBuffer[0].UnsafeValue);
 
             MatrixMap targetMap1 = new(
@@ -323,7 +325,7 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
                 new DimensionMap("var1", ["var1_val0"]),
                 new DimensionMap("var2", ["var2_val1"])
             ]);
-            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap1, testMeta);
+            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap1, testMeta, TestContext.CancellationToken);
             Assert.AreEqual(1.0, targetBuffer[0].UnsafeValue);
 
             MatrixMap targetMap2 = new(
@@ -332,7 +334,7 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
                 new DimensionMap("var1", ["var1_val1"]),
                 new DimensionMap("var2", ["var2_val4"])
             ]);
-            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap2, testMeta);
+            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap2, testMeta, TestContext.CancellationToken);
             Assert.AreEqual(9.0, targetBuffer[0].UnsafeValue);
 
             MatrixMap targetMap3 = new(
@@ -341,7 +343,7 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
                 new DimensionMap("var1", ["var1_val0"]),
                 new DimensionMap("var2", ["var2_val0"])
             ]);
-            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap3, testMeta);
+            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap3, testMeta, TestContext.CancellationToken);
             Assert.AreEqual(10.0, targetBuffer[0].UnsafeValue);
 
             MatrixMap targetMap4 = new(
@@ -350,7 +352,7 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
                 new DimensionMap("var1", ["var1_val0"]),
                 new DimensionMap("var2", ["var2_val1"])
             ]);
-            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap4, testMeta);
+            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap4, testMeta, TestContext.CancellationToken);
             Assert.AreEqual(11.0, targetBuffer[0].UnsafeValue);
 
             MatrixMap targetMap5 = new(
@@ -359,7 +361,7 @@ namespace Px.Utils.UnitTests.PxFileTests.DataTests.PxFileStreamDataReaderTests
                 new DimensionMap("var1", ["var1_val1"]),
                 new DimensionMap("var2", ["var2_val4"])
             ]);
-            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap5, testMeta);
+            await reader.ReadDoubleDataValuesAsync(targetBuffer, 0, targetMap5, testMeta, TestContext.CancellationToken);
             Assert.AreEqual(19.0, targetBuffer[0].UnsafeValue);
         }
     }

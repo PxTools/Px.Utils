@@ -4,6 +4,9 @@ using System.Text;
 
 namespace Px.Utils.Validation.DataValidation
 {
+    /// <summary>
+    /// Validates string-form data values against the supported missing-value tokens.
+    /// </summary>
     public class DataStringValidator : IDataValidator
     {
         private static readonly HashSet<string> ValidStringDataItems =
@@ -50,6 +53,9 @@ namespace Px.Utils.Validation.DataValidation
         }
     }
 
+    /// <summary>
+    /// Validates the syntax of numeric data values.
+    /// </summary>
     public class DataNumberValidator : IDataValidator
     {
         private static readonly int MaxLength = decimal.MaxValue.ToString(CultureInfo.InvariantCulture).Length;
@@ -135,6 +141,9 @@ namespace Px.Utils.Validation.DataValidation
         }
     }
 
+    /// <summary>
+    /// Checks that data items use a consistent separator.
+    /// </summary>
     public class DataSeparatorValidator : IDataValidator
     {
         private byte _separator = Sentinel;
@@ -170,6 +179,9 @@ namespace Px.Utils.Validation.DataValidation
         private const byte Sentinel = 0x0;
     }
 
+    /// <summary>
+    /// Validates the ordering of data items, separators, and line breaks.
+    /// </summary>
     public class DataStructureValidator : IDataValidator
     {
         private EntryType _previousTokenType = EntryType.Unknown;

@@ -8,13 +8,12 @@
 |---|---|---|
 | `MatrixFunctionExtensions` | `Operations/MatrixFunctionExtensions.cs` | `ApplyOverDimension` — abstract aggregation over a dimension |
 | `SumMatrixFunctionExtensions` | `Operations/SumMatrixFunctionExtensions.cs` | Sum operations |
-| `MultiplicationMatrixFunction` | `Operations/MultiplicationMatrixFunction.cs` | Multiplication operations |
+| `MultiplicationMatrixFunctionExtensions` | `Operations/MultiplicationMatrixFunction.cs` | Multiplication operations |
 | `DivisionMatrixFunctionExtensions` | `Operations/DivisionMatrixFunctionExtensions.cs` | Division operations |
 
-## Pattern
+## Patterns
 
-All operations are extension methods on `Matrix<T>`. They use `ApplyOverDimension` which:
+Operations are extension methods on `Matrix<T>`.
 
-1. Takes a source dimension map, an aggregation function, and a function identity value
-2. Adds a new `DimensionValue` to the target dimension holding the result
-3. Returns a new `Matrix<T>` with the aggregated data
+- **Aggregation:** `SumMatrixFunctionExtensions` and `MultiplicationMatrixFunctionExtensions` use `ApplyOverDimension` to aggregate a source dimension and return a matrix with the result represented in its metadata.
+- **Relative calculations:** `DivisionMatrixFunctionExtensions` uses `ApplyRelative` to calculate values against a selected base value.

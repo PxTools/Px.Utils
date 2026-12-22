@@ -12,7 +12,14 @@
         List<ContentValidationEntryValidator> contentValidationEntryFunctions
         )
     {
+        /// <summary>
+        /// Gets the custom functions that search the full set of metadata entries.
+        /// </summary>
         public List<ContentValidationFindKeywordValidator> CustomContentValidationFindKeywordFunctions { get; } = contentValidationSearchFunctions;
+
+        /// <summary>
+        /// Gets the custom functions that validate individual metadata entries.
+        /// </summary>
         public List<ContentValidationEntryValidator> CustomContentValidationEntryFunctions { get; } = contentValidationEntryFunctions;
     }
 }

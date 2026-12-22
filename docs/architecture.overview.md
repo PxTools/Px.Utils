@@ -13,8 +13,6 @@ Library for reading, processing, and validating PX (PC-Axis) statistical file da
 | `Px.Utils.UnitTests` | Test project (MSTest) | `net10.0` | Unit tests for `Px.Utils` |
 | `Px.Utils.IntegrationTest` | Console app | `net10.0` | Deterministic PX database integration runner; CI consumes its process exit code |
 
-No DI container — all types instantiated directly via constructors. Configuration via `PxFileConfiguration`.
-
 ## Configuration
 
 `PxFileConfiguration` — configurable symbols and tokens for PX file format. Access default via `PxFileConfiguration.Default`.
@@ -29,17 +27,15 @@ No DI container — all types instantiated directly via constructors. Configurat
 | `Symbols.EntrySeparator` | Entry separator | `;` |
 | `Tokens.KeyWords.Data` | Data section keyword | `DATA` |
 | `Tokens.VariableTypes.Mappings` | `VARIABLE-TYPE` token to `DimensionType` mapping | Case-insensitive dictionary (`StringComparer.OrdinalIgnoreCase`) |
+| `DateTimeKeywords` | Exact keywords treated as timestamps | Empty array |
+| `Symbols.Value.DateTimeFormat` | Timestamp format for configured date/time properties | `yyyyMMdd HH:mm` |
 
 ## Key Patterns
 
-- **No DI container** — manual wiring via constructors; primary constructors used extensively.
-- **Configuration object** — `PxFileConfiguration` passed through constructors; `.Default` as fallback.
-- **Sync + async pairs** — most validators and readers expose both sync and async APIs.
-- **Partial classes** — `ContentValidator` and `SyntaxValidationFunctions` split across multiple files by concern.
-- **Primary constructors** — used for validators, readers, builders, and model types.
-- **Stream-oriented** — PX file processing operates on `Stream` inputs throughout.
-- **`IFileSystem` abstraction** — enables testing without real file I/O.
-- **InternalsVisibleTo** — `Px.Utils` exposes internals to `Px.Utils.UnitTests`.
+- Types are wired directly through constructors; there is no DI container.
+- `PxFileConfiguration` is passed to readers and validators, with `.Default` as the fallback.
+- Stream-based APIs commonly provide sync and async variants.
+- `IFileSystem` abstracts file access for database validation and tests.
 
 ## External Dependencies (Px.Utils only)
 
@@ -50,24 +46,6 @@ No DI container — all types instantiated directly via constructors. Configurat
 
 `Ude.NetStandard` is the only third-party NuGet dependency in the main library.
 
-## File Map
+## Architecture Guides
 
-```
-Px.Utils/
-├── BinaryData/                    -- Binary data reading and codec implementations
-├── Exceptions/                    -- Custom exceptions
-├── Language/                      -- MultilanguageString and extensions
-├── ModelBuilders/                 -- IMatrixMetadataBuilder, MetadataEntryKeyBuilder, ValueParserUtilities
-├── Models/
-│   ├── Matrix.cs                  -- Matrix<T> container
-│   ├── Data/                      -- IDataValue, DataValueType, DoubleDataValue, DecimalDataValue
-│   └── Metadata/                  -- Metadata interfaces, implementations, dimensions, enums, properties, extensions
-├── Operations/                    -- Matrix aggregation/sum/multiply/divide extensions
-├── PxFile/
-│   ├── PxFileConfiguration.cs     -- Format configuration
-│   ├── CharacterConstants.cs      -- Byte constants
-│   ├── Data/                      -- IPxFileStreamDataReader, PxFileStreamDataReader, DataIndexer, parsers
-│   └── Metadata/                  -- IPxFileMetadataReader, PxFileMetadataReader
-├── Serializers/Json/              -- JSON converters for models
-└── Validation/                    -- Validation pipeline (syntax → content → data → database)
-```
+The guides are organized by concern: [models](architecture.models.md), [operations](architecture.operations.md), [readers](architecture.readers.md), [serializers](architecture.serializers.md), [validation](architecture.validation.md), and [testing](architecture.testing.md). They describe current responsibilities and contracts; significant decision rationale belongs in [architecture decision records](adr.md).

@@ -5,14 +5,22 @@ namespace Px.Utils.Validation
     /// <summary>
     /// Represents the result of a validation operation. Associates feedback levels and rules with instances of violations.
     /// </summary>
+    /// <remarks>
+    /// Concurrent calls to <see cref="Add(KeyValuePair{ValidationFeedbackKey, ValidationFeedbackValue})"/> and
+    /// <see cref="AddRange(ConcurrentDictionary{ValidationFeedbackKey, List{ValidationFeedbackValue}})"/> are synchronized.
+    /// Direct dictionary access and modifications to its value lists are not synchronized with these methods.
+    /// </remarks>
     public class ValidationFeedback() : ConcurrentDictionary<ValidationFeedbackKey, List<ValidationFeedbackValue>>
     {
+        private readonly object _addLock = new();
+
         /// <summary>
         /// Adds a feedback item to the feedback dictionary.
         /// </summary>
+        /// <param name="item">The feedback key and value to add.</param>
         public void Add(KeyValuePair<ValidationFeedbackKey, ValidationFeedbackValue> item)
         {
-            lock (this)
+            lock (_addLock)
             {
                 if (!ContainsKey(item.Key))
                 {
@@ -25,10 +33,11 @@ namespace Px.Utils.Validation
         /// <summary>
         /// Adds multiple feedback items to the feedback dictionary.
         /// </summary>
+        /// <remarks>The source dictionary and its value lists must not be modified while they are being read.</remarks>
         /// <param name="feedbacks">Feedback key value pairs to add</param>
         public void AddRange(ConcurrentDictionary<ValidationFeedbackKey, List<ValidationFeedbackValue>> feedbacks)
         {
-            lock (this)
+            lock (_addLock)
             {
                 foreach (KeyValuePair<ValidationFeedbackKey, List<ValidationFeedbackValue>> kvp in feedbacks)
                 {

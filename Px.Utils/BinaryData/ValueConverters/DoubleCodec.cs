@@ -7,10 +7,11 @@ namespace Px.Utils.BinaryData.ValueConverters
 {
     /// <summary>
     /// Codec for reading and writing 64-bit floating point values with sentinel-based <see cref="DataValueType"/> mapping.
-    /// Uses the sequence of smallest positive subnormal bit patterns as sentinels and preserves the exact bit pattern when writing.
+    /// Uses the sequence of smallest positive subnormal bit patterns as sentinels and maps colliding values to
+    /// <see cref="DataValueType.CanNotRepresent"/>.
     /// </summary>
     /// <param name="bufferBytes">The size of the internal write buffer in bytes. The minimum effective size is <c>sizeof(double)</c>.</param>
-    public sealed class DoubleCodec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IBinaryValueCodec
+    public sealed class DoubleCodec(int bufferBytes = 64 * 1024) : BinaryValueCodecBase(ByteCount, bufferBytes), IAsyncBinaryValueCodec
     {
         /// <summary>
         /// The number of bytes per encoded value for this codec.
@@ -19,20 +20,7 @@ namespace Px.Utils.BinaryData.ValueConverters
         static int IBinaryValueCodec.ByteCount => ByteCount;
 
         private const long MissingSentinelBits = 0x0000000000000001L;
-        private const long CanNotRepresentSentinelBits = MissingSentinelBits + 1L;
-        private const long ConfidentialSentinelBits = MissingSentinelBits + 2L;
-        private const long NotAcquiredSentinelBits = MissingSentinelBits + 3L;
-        private const long NotAskedSentinelBits = MissingSentinelBits + 4L;
-        private const long EmptySentinelBits = MissingSentinelBits + 5L;
         private const long NillSentinelBits = MissingSentinelBits + 6L;
-
-        private static readonly double Missing = BitConverter.Int64BitsToDouble(MissingSentinelBits);
-        private static readonly double CanNotRepresent = BitConverter.Int64BitsToDouble(CanNotRepresentSentinelBits);
-        private static readonly double Confidential = BitConverter.Int64BitsToDouble(ConfidentialSentinelBits);
-        private static readonly double NotAcquired = BitConverter.Int64BitsToDouble(NotAcquiredSentinelBits);
-        private static readonly double NotAsked = BitConverter.Int64BitsToDouble(NotAskedSentinelBits);
-        private static readonly double Empty = BitConverter.Int64BitsToDouble(EmptySentinelBits);
-        private static readonly double Nill = BitConverter.Int64BitsToDouble(NillSentinelBits);
 
         /// <summary>
         /// Reads a single double-based data value from an 8-byte little-endian buffer.
@@ -104,8 +92,20 @@ namespace Px.Utils.BinaryData.ValueConverters
         /// <param name="value">The value to encode and write.</param>
         protected override void WriteEncodedValue(Span<byte> buffer, int offset, DoubleDataValue value)
         {
-            double dValue = value.Type == DataValueType.Exists ? value.UnsafeValue : MapTo(value.Type);
-            long bits = BitConverter.DoubleToInt64Bits(dValue);
+            long bits;
+            if (value.Type == DataValueType.Exists)
+            {
+                bits = BitConverter.DoubleToInt64Bits(value.UnsafeValue);
+                if (bits >= MissingSentinelBits && bits <= NillSentinelBits)
+                {
+                    bits = BitConverter.DoubleToInt64Bits(MapTo(DataValueType.CanNotRepresent));
+                }
+            }
+            else
+            {
+                bits = BitConverter.DoubleToInt64Bits(MapTo(value.Type));
+            }
+
             BinaryPrimitives.WriteInt64LittleEndian(buffer.Slice(offset, ByteCount), bits);
         }
 
@@ -116,17 +116,7 @@ namespace Px.Utils.BinaryData.ValueConverters
         /// <returns>The corresponding sentinel value as a <see cref="double"/>.</returns>
         private static double MapTo(DataValueType type)
         {
-            return type switch
-            {
-                DataValueType.Missing => Missing,
-                DataValueType.CanNotRepresent => CanNotRepresent,
-                DataValueType.Confidential => Confidential,
-                DataValueType.NotAcquired => NotAcquired,
-                DataValueType.NotAsked => NotAsked,
-                DataValueType.Empty => Empty,
-                DataValueType.Nill => Nill,
-                _ => throw new ArgumentOutOfRangeException(nameof(type))
-            };
+            return BitConverter.Int64BitsToDouble(MissingSentinelBits + SentinelValueMapping.GetOffset(type));
         }
 
         /// <summary>
@@ -139,17 +129,7 @@ namespace Px.Utils.BinaryData.ValueConverters
             long bits = BitConverter.DoubleToInt64Bits(value);
             if (bits >= MissingSentinelBits && bits <= NillSentinelBits)
             {
-                return bits switch
-                {
-                    MissingSentinelBits => DataValueType.Missing,
-                    CanNotRepresentSentinelBits => DataValueType.CanNotRepresent,
-                    ConfidentialSentinelBits => DataValueType.Confidential,
-                    NotAcquiredSentinelBits => DataValueType.NotAcquired,
-                    NotAskedSentinelBits => DataValueType.NotAsked,
-                    EmptySentinelBits => DataValueType.Empty,
-                    NillSentinelBits => DataValueType.Nill,
-                    _ => DataValueType.Exists
-                };
+                return SentinelValueMapping.GetType(bits - MissingSentinelBits);
             }
             return DataValueType.Exists;
         }

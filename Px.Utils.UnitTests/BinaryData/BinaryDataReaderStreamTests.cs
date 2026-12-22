@@ -309,6 +309,20 @@ namespace Px.Utils.UnitTests.BinaryData
         }
 
         [TestMethod]
+        public async Task ReadFromStreamNonSeekableTruncatedHeaderThrowsEndOfStream()
+        {
+            MatrixMap map = BuildMap(["d0"]);
+            using NonSeekableReadOnlyStream stream = new(new byte[3]);
+            BinaryDataReader<UInt32Codec> reader = new(8, null, 8);
+            DoubleDataValue[] buffer = new DoubleDataValue[1];
+
+            EndOfStreamException exception = await Assert.ThrowsExactlyAsync<EndOfStreamException>(
+                () => reader.ReadFromStreamAsync(stream, map, map, map, buffer, CancellationToken.None));
+
+            Assert.AreEqual("Unexpected end of stream while skipping header.", exception.Message);
+        }
+
+        [TestMethod]
         public async Task ReadFromStreamNonSeekableMisalignedBytesThrowsEndOfStream()
         {
             MatrixMap blobMap = BuildMap(["d0_0"], ["d1_0"], ["d2_0"]);

@@ -114,26 +114,12 @@ namespace Px.Utils.Validation
             SyntaxValidator syntaxValidator = new(conf, _customSyntaxValidationFunctions);
             SyntaxValidationOutput syntaxValidationOutput = syntaxValidator.ValidateIntoSink(stream, filename, encoding, fileSystem, sink);
 
-            ContentValidator contentValidator = new(filename, encoding, [.. syntaxValidationOutput.StructuredEntries], _customContentValidationFunctions, conf);
-            ContentValidationOutput contentValidationOutput = contentValidator.ValidateIntoSink(sink);
-
-            if (syntaxValidationOutput.DataStartStreamPosition == -1)
+            DataValidator? dataValidator = PrepareDataValidation(stream, filename, encoding, syntaxValidationOutput, sink);
+            if (dataValidator is null)
             {
-                sink.Report(new KeyValuePair<ValidationFeedbackKey, ValidationFeedbackValue>(
-                    new(ValidationFeedbackLevel.Error,
-                        ValidationFeedbackRule.StartOfDataSectionNotFound),
-                    new(filename, 0, 0)
-                    ));
-
                 return;
             }
 
-            stream.Position = syntaxValidationOutput.DataStartStreamPosition;
-            DataValidator dataValidator = new(
-                contentValidationOutput.DataRowLength,
-                contentValidationOutput.DataRowAmount,
-                syntaxValidationOutput.DataStartRow,
-                conf);
             dataValidator.ValidateIntoSink(stream, filename, encoding, fileSystem, sink);
 
             if (_customStreamValidators is not null)
@@ -221,27 +207,12 @@ namespace Px.Utils.Validation
             SyntaxValidator syntaxValidator = new(conf, _customSyntaxValidationFunctions);
             SyntaxValidationOutput syntaxValidationOutput = await syntaxValidator.ValidateIntoSinkAsync(stream, filename, encoding, fileSystem, sink, cancellationToken);
 
-            ContentValidator contentValidator = new(filename, encoding, [..syntaxValidationOutput.StructuredEntries], _customContentValidationFunctions, conf);
-            ContentValidationOutput contentValidationOutput = contentValidator.ValidateIntoSink(sink);
-
-            if (syntaxValidationOutput.DataStartStreamPosition == -1)
+            DataValidator? dataValidator = PrepareDataValidation(stream, filename, encoding, syntaxValidationOutput, sink);
+            if (dataValidator is null)
             {
-                sink.Report(new KeyValuePair<ValidationFeedbackKey, ValidationFeedbackValue>(
-                    new(ValidationFeedbackLevel.Error,
-                        ValidationFeedbackRule.StartOfDataSectionNotFound),
-                    new(filename, 0, 0)
-                ));
-
                 stream.Close();
                 return;
             }
-
-            stream.Position = syntaxValidationOutput.DataStartStreamPosition;
-            DataValidator dataValidator = new(
-                contentValidationOutput.DataRowLength,
-                contentValidationOutput.DataRowAmount,
-                syntaxValidationOutput.DataStartRow,
-                conf);
 
             await dataValidator.ValidateIntoSinkAsync(stream, filename, encoding, fileSystem, sink, cancellationToken);
 
@@ -262,6 +233,32 @@ namespace Px.Utils.Validation
                 }
             }
             stream.Close();
+        }
+
+        private DataValidator? PrepareDataValidation(
+            Stream stream,
+            string filename,
+            Encoding encoding,
+            SyntaxValidationOutput syntaxValidationOutput,
+            ValidationFeedbackSink sink)
+        {
+            ContentValidator contentValidator = new(filename, encoding, [.. syntaxValidationOutput.StructuredEntries], _customContentValidationFunctions, conf);
+            ContentValidationOutput contentValidationOutput = contentValidator.ValidateIntoSink(sink);
+
+            if (syntaxValidationOutput.DataStartStreamPosition == -1)
+            {
+                sink.Report(new(
+                    new(ValidationFeedbackLevel.Error, ValidationFeedbackRule.StartOfDataSectionNotFound),
+                    new(filename, 0, 0)));
+                return null;
+            }
+
+            stream.Position = syntaxValidationOutput.DataStartStreamPosition;
+            return new(
+                contentValidationOutput.DataRowLength,
+                contentValidationOutput.DataRowAmount,
+                syntaxValidationOutput.DataStartRow,
+                conf);
         }
     }
 }

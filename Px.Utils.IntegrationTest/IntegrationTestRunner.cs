@@ -9,6 +9,8 @@ internal static class IntegrationTestRunner
     private const int PassedExitCode = 0;
     private const int FailedExitCode = 1;
     private const int SetupFailureExitCode = 2;
+    // Small odd size so most queries span several chunks with a partial final chunk.
+    private const int ChunkedQueryChunkSize = 7;
 
     public static async Task<int> RunAsync()
     {
@@ -27,6 +29,8 @@ internal static class IntegrationTestRunner
                 await dataScenarios.ValidateDatabaseAsync(),
                 dataScenarios.VerifyQueries("full-query-results.json", "Full data query"),
                 dataScenarios.VerifyQueries("limited-query-results.json", "Limited data query"),
+                dataScenarios.VerifyQueries("full-query-results.json", "Full chunked data query", ChunkedQueryChunkSize),
+                dataScenarios.VerifyQueries("limited-query-results.json", "Limited chunked data query", ChunkedQueryChunkSize),
                 calculationScenario.Run()
             ];
 
