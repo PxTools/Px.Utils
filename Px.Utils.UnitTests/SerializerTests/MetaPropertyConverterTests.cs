@@ -8,6 +8,38 @@ namespace Px.Utils.UnitTests.SerializerTests
     [TestClass]
     public class MetaPropertyConverterTests
     {
+        [TestMethod]
+        public void SerializeDateTimePropertyUsesIso8601Value()
+        {
+            DateTimeProperty property = new(new DateTime(2024, 2, 29, 9, 30, 0));
+
+            string json = JsonSerializer.Serialize(property);
+
+            Assert.AreEqual("{\"Type\":\"DateTime\",\"Value\":\"2024-02-29T09:30:00\"}", json);
+        }
+
+        [TestMethod]
+        [DataRow(false, DateTimeKind.Unspecified)]
+        [DataRow(true, DateTimeKind.Utc)]
+        public void SerializeAndDeserializeDateTimePropertyPreservesValue(bool camelCase, DateTimeKind kind)
+        {
+            DateTime value = new(2024, 2, 29, 9, 30, 45, kind);
+            MetaProperty property = new DateTimeProperty(value);
+            JsonSerializerOptions options = new()
+            {
+                PropertyNamingPolicy = camelCase ? JsonNamingPolicy.CamelCase : null
+            };
+
+            string json = JsonSerializer.Serialize(property, options);
+            MetaProperty? deserialized = JsonSerializer.Deserialize<MetaProperty>(json, options);
+            DateTimeProperty? concrete = JsonSerializer.Deserialize<DateTimeProperty>(json, options);
+
+            Assert.IsInstanceOfType<DateTimeProperty>(deserialized);
+            Assert.AreEqual(value, ((DateTimeProperty)deserialized).Value);
+            Assert.AreEqual(kind, ((DateTimeProperty)deserialized).Value.Kind);
+            Assert.IsNotNull(concrete);
+            Assert.AreEqual(value, concrete.Value);
+        }
 
         #region MultilanguageStringListProperty
 

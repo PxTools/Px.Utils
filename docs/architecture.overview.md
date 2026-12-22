@@ -27,6 +27,8 @@ Library for reading, processing, and validating PX (PC-Axis) statistical file da
 | `Symbols.EntrySeparator` | Entry separator | `;` |
 | `Tokens.KeyWords.Data` | Data section keyword | `DATA` |
 | `Tokens.VariableTypes.Mappings` | `VARIABLE-TYPE` token to `DimensionType` mapping | Case-insensitive dictionary (`StringComparer.OrdinalIgnoreCase`) |
+| `DateTimeKeywords` | Exact keywords treated as timestamps | Empty array |
+| `Symbols.Value.DateTimeFormat` | Timestamp format for configured date/time properties | `yyyyMMdd HH:mm` |
 
 ## Key Patterns
 

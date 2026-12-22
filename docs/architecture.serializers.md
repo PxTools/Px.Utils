@@ -12,6 +12,9 @@
 | `ContentValueListConverter` | `Serializers/Json/ContentValueListConverter.cs` | Content dimension value lists |
 | `ValueListConverter` | `Serializers/Json/ValueListConverter.cs` | Generic value lists |
 
+`DateTimeProperty` uses the `DateTime` discriminator and standard `System.Text.Json`
+ISO 8601 formatting for `Value`, independently of PX timestamp configuration.
+
 ### Helpers
 
 `ExtensionMethods.cs` — `JsonElement.GetProperty` with case-insensitive support.
